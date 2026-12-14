@@ -2,5 +2,12 @@
   {
     "listing": "/implementation/index.html",
     "items": []
+  },
+  {
+    "listing": "/interactive/index.html",
+    "items": [
+      "/interactive/greens-function-explorer/index.html",
+      "/interactive/transverse-partition/index.html"
+    ]
   }
 ]

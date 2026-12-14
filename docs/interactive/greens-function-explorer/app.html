@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Green's function explorer</title>
+<meta name="claude:search" content="Interactive explorer of Green's functions and response functions G(z) in the complex frequency plane. Type your own formula with named parameters, or enter poles and residues as numbers, and see a 2D colour map or a rotatable 3D surface with the slice along the real axis, the real and imaginary parts, the spectral function, the poles found numerically and the time-domain signal. Includes a library of cards with recurrent shapes from quantum mechanics, band theory, GW and many-body physics, and optics. A physics teaching tool with linked canvas plots.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: complex plane on top of its real-axis cut (shared frequency axis), time domain and scene plot beside, library of cards below */
+  --page:#f6f7f9; --surface:#ffffff; --ink:#191919; --ink2:#666666;
+  --grid:#e7e7e7; --axis:#c2c2c2; --border:rgba(11,11,11,.10);
+  --re:#257de0; --im:#f47230; --spec:#00b894;
+  --neg:#1b64be; --pos:#dc3c3d; --mid:#efefef;
+  --seq0:#eef4fd; --seq1:#0e3d7e;
+  --accent:#1757ac; --accent-ink:#ffffff; --wash:rgba(23,87,172,.08); --bad:#b3261e;
+  --dark:0;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --math:"STIX Two Text","Cambria Math","Times New Roman",serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c;
+    --grid:#303030; --axis:#474747; --border:rgba(255,255,255,.10);
+    --re:#338ced; --im:#e76624; --spec:#00a888;
+    --neg:#519ced; --pos:#eb6263; --mid:#383838;
+    --seq0:#1f2630; --seq1:#b6d5f8;
+    --accent:#519ced; --accent-ink:#0b0b0b; --wash:rgba(81,156,237,.14); --bad:#f2938c;
+    --dark:1;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c;
+  --grid:#303030; --axis:#474747; --border:rgba(255,255,255,.10);
+  --re:#338ced; --im:#e76624; --spec:#00a888;
+  --neg:#519ced; --pos:#eb6263; --mid:#383838;
+  --seq0:#1f2630; --seq1:#b6d5f8;
+  --accent:#519ced; --accent-ink:#0b0b0b; --wash:rgba(81,156,237,.14); --bad:#f2938c;
+  --dark:1;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
+.app{max-width:1320px;margin:0 auto;padding:20px 20px 40px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 24px}
+h1{font-size:20px;font-weight:600;margin:0;letter-spacing:-.01em}
+h2{font-size:13px;font-weight:600;margin:0;text-wrap:balance}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:5px 11px;cursor:pointer}
+button:hover:not(:disabled){background:var(--wash)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-selected="true"],button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.intro{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:8px 28px;align-items:start}
+.intro[hidden],.panel[hidden]{display:none}
+#introEditor{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.formula{font-family:var(--math);font-size:19px;line-height:1.5}
+.formula i{font-style:italic}
+.formula small{display:block;font-family:var(--sans);font-size:12.5px;color:var(--ink2);margin-top:4px;line-height:1.4}
+.try{margin:0;padding-left:18px;color:var(--ink);display:flex;flex-direction:column;gap:3px;font-size:13px}
+.try b{font-weight:600}
+.edwrap{display:flex;flex-direction:column;gap:6px;min-width:0}
+textarea{font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--ink);background:var(--page);border:1px solid var(--border);border-radius:6px;padding:8px 10px;width:100%;resize:vertical;min-height:170px;tab-size:2}
+.err{color:var(--bad);font-size:12.5px;min-height:18px}
+code{font-family:var(--mono);font-size:12px;background:var(--wash);border-radius:3px;padding:0 4px}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.phead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+.sub{color:var(--ink2);font-size:12px}
+.segs{display:flex;flex-wrap:wrap;gap:4px 12px}
+.seg{display:flex;gap:4px}
+.seg button{padding:3px 9px;font-size:12px}
+.plotwrap{position:relative}
+canvas{display:block;width:100%}
+#cvPlane{touch-action:none;cursor:crosshair}
+#cvCut{height:240px}#cvTime{height:220px}#cvAux{height:260px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:0;border-top:2px solid;display:inline-block}
+.legend i.dash{border-top-style:dashed}
+.legend i.area{height:9px;border:0;border-radius:2px;opacity:.45}
+.read{font-family:var(--mono);font-size:12px;color:var(--ink2);min-height:18px;font-variant-numeric:tabular-nums;white-space:pre-wrap}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;box-shadow:0 2px 10px rgba(0,0,0,.12);white-space:nowrap;display:none;z-index:2;font-variant-numeric:tabular-nums}
+.tip b{font-weight:600;display:block;margin-bottom:2px}
+.tip div{display:flex;align-items:center;gap:6px;color:var(--ink)}
+.tip i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.tip em{font-style:normal;font-family:var(--mono);margin-left:auto;padding-left:12px}
+.controls{display:flex;flex-direction:column;gap:8px}
+.ctl{display:grid;grid-template-columns:minmax(96px,1fr) minmax(0,2fr) 84px;align-items:center;gap:10px}
+.ctl label{font-size:13px}
+.ctl input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=number]{font-family:var(--mono);font-size:12px;color:var(--ink);background:var(--page);border:1px solid var(--border);border-radius:5px;padding:3px 5px;width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.pgrid{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr)) auto;gap:6px 8px;align-items:center;font-size:13px}
+.pgrid button{padding:2px 8px}
+.fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 8px;font-size:12px;color:var(--ink2)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row label{display:inline-flex;gap:6px;align-items:center;font-size:13px}
+.rule{border-top:1px solid var(--border);margin:2px 0}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid var(--border);white-space:nowrap}
+th{font-weight:500;color:var(--ink2)}
+td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+td.note{font-family:var(--sans);white-space:normal}
+tfoot td{border-bottom:0;font-family:var(--sans);color:var(--ink2);white-space:normal}
+.lib{display:flex;flex-direction:column;gap:10px}
+.libhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.libcat{font-size:12px;font-weight:600;color:var(--ink2);margin:6px 0 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.card{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;padding:10px 12px;border-radius:8px}
+.card canvas{height:46px}
+.card strong{font-weight:600;font-size:13px}
+.card span{font-size:12px;color:var(--ink2)}
+.card code{background:none;padding:0;color:var(--ink2);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.intro,#introEditor{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="app" id="top">
+  <header>
+    <h1>Green's function explorer</h1>
+    <div class="tabs" role="tablist" aria-label="Scene" id="tabs"></div>
+  </header>
+
+  <section class="intro" id="introEditor" hidden>
+    <div class="edwrap">
+      <label for="ed" class="sub">Definitions, one per line. The line <code>G = …</code> is what gets plotted.</label>
+      <textarea id="ed" spellcheck="false" rows="9" autocomplete="off" autocapitalize="off"></textarea>
+      <div class="err" id="edErr" role="status"></div>
+    </div>
+    <ul class="try">
+      <li><b>Parameter.</b> <code>e0 = 0.5</code> gives a slider and a number box. <code>e0 = 0.5 [-2, 2]</code> sets the slider range.</li>
+      <li><b>Function of z.</b> <code>S = g^2/(z - W + i*gam)</code>. Later lines can use <code>S</code>. The last one before G is plotted at lower right.</li>
+      <li><b>Available.</b> <code>z</code> <code>i</code> <code>pi</code> <code>+ - * / ^</code> <code>sqrt exp log sin cos tan sinh cosh tanh abs arg re im conj theta fact</code> and <code>sum(n, 1, 10, …)</code>.</li>
+      <li><b>Branch cuts.</b> <code>sqrt</code> and <code>log</code> use the principal branch. For a band on [−D, D] write <code>z*sqrt(1 - D^2/z^2)</code>, not <code>sqrt(z^2 - D^2)</code>.</li>
+      <li><b>Poles</b> inside the window are found numerically and listed with their residues. <button id="toLib">Browse the library of shapes</button></li>
+    </ul>
+  </section>
+
+  <section class="intro" id="introGuided" aria-live="polite">
+    <div class="formula" id="formula"></div>
+    <ul class="try" id="try"></ul>
+  </section>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel">
+        <div class="phead">
+          <h2>Complex frequency plane, <span style="font-family:var(--math);font-style:italic">z</span></h2>
+          <div class="segs">
+            <div class="seg" role="group" aria-label="View" id="views"></div>
+            <div class="seg" role="group" aria-label="Quantity shown" id="modes"></div>
+          </div>
+        </div>
+        <div class="plotwrap"><canvas id="cvPlane" tabindex="0" aria-label="Map of G(z) over the complex plane"></canvas></div>
+        <div class="read" id="planeRead"></div>
+      </div>
+      <div class="panel">
+        <div class="phead">
+          <h2>G along the line <span style="font-family:var(--math)"><i>z</i> = <i>ω</i> + i<i>η</i></span></h2>
+          <div class="legend" id="cutLegend"></div>
+        </div>
+        <div class="plotwrap"><canvas id="cvCut" aria-label="Real part, imaginary part and spectral function along the line"></canvas><div class="tip" id="tipCut"></div></div>
+        <div class="sub">Same frequency axis as the plane above. The curves are the map sampled on the dashed line.</div>
+      </div>
+      <div class="panel">
+        <h2 id="tableTitle">Poles</h2>
+        <div class="tablewrap"><table id="tbl"></table></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h2>Controls</h2>
+        <div class="controls" id="controls"></div>
+      </div>
+      <div class="panel">
+        <div class="phead">
+          <h2>Time domain, <span style="font-family:var(--math)"><i>G</i>(<i>t</i>)</span></h2>
+          <div class="legend" id="timeLegend"></div>
+        </div>
+        <div class="plotwrap"><canvas id="cvTime" aria-label="Signal in time"></canvas><div class="tip" id="tipTime"></div></div>
+        <div class="sub" id="timeSub"></div>
+      </div>
+      <div class="panel" id="auxPanel">
+        <div class="phead">
+          <h2 id="auxTitle"></h2>
+          <div class="legend" id="auxLegend"></div>
+        </div>
+        <div class="plotwrap"><canvas id="cvAux"></canvas><div class="tip" id="tipAux"></div></div>
+        <div class="sub" id="auxSub"></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="panel lib" id="library">
+    <div class="libhead"><h2>Library of recurrent shapes</h2><span class="sub">Each card loads its formula into the editor, where you can change it. The small curve is |Im G| on the real axis.</span></div>
+    <div id="cards"></div>
+  </section>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const VIEW = { x0: -3, x1: 3, y0: -1.5, y1: 1.5 };
+const o = { re: 0, im: 0 };          // shared complex output, avoids allocation in hot loops
+const DEG = Math.PI / 180;
+
+/* ---------- complex helpers ---------- */
+function csqrt(re, im) {
+  const r = Math.hypot(re, im);
+  const a = Math.sqrt(Math.max(0, (r + re) / 2));
+  let b = Math.sqrt(Math.max(0, (r - re) / 2));
+  if (im < 0) b = -b;
+  return [a, b];
+}
+// s(z) = z*sqrt(1 - D^2/z^2): equals sqrt(z^2 - D^2) with the cut on [-D, D] and s ~ z at infinity
+function sBranch(x, y, D) {
+  const zr = x * x - y * y, zi = 2 * x * y, n = zr * zr + zi * zi;
+  if (n < 1e-280) return [0, y >= 0 ? D : -D];
+  const wr = 1 - D * D * zr / n, wi = D * D * zi / n;
+  const q = csqrt(wr, wi);
+  return [x * q[0] - y * q[1], x * q[1] + y * q[0]];
+}
+function sumPoles(list, x, y) {
+  let re = 0, im = 0;
+  for (let k = 0; k < list.length; k++) {
+    const p = list[k]; if (p.hidden) continue;
+    const dx = x - p.x, dy = y - p.y, n = dx * dx + dy * dy || 1e-300;
+    re += (p.zr * dx + p.zi * dy) / n;
+    im += (p.zi * dx - p.zr * dy) / n;
+  }
+  o.re = re; o.im = im;
+}
+// poles below the axis propagate forward in time, poles above propagate backward
+function timePoles(list, t) {
+  let re = 0, im = 0;
+  for (const p of list) {
+    if (p.hidden) continue;
+    const fwd = p.y <= 0;
+    if (fwd ? t < 0 : t >= 0) continue;
+    const m = Math.exp(p.y * t), c = Math.cos(p.x * t), s = -Math.sin(p.x * t);
+    const ar = m * (p.zr * c - p.zi * s), ai = m * (p.zr * s + p.zi * c);   // Z e^{-i z t}
+    if (fwd) { re += ai; im -= ar; } else { re -= ai; im += ar; }           // times -i or +i
+  }
+  o.re = re; o.im = im;
+}
+
+/* ---------- expression compiler: text -> tree of nodes holding a complex value ---------- */
+const FUN = {
+  sqrt(a, n) { const r = Math.hypot(a.re, a.im), p = Math.sqrt(Math.max(0, (r + a.re) / 2)); let q = Math.sqrt(Math.max(0, (r - a.re) / 2)); if (a.im < 0) q = -q; n.re = p; n.im = q; },
+  exp(a, n) { const m = Math.exp(Math.min(a.re, 700)); n.re = m * Math.cos(a.im); n.im = m * Math.sin(a.im); },
+  log(a, n) { n.re = Math.log(Math.hypot(a.re, a.im)); n.im = Math.atan2(a.im, a.re); },
+  sin(a, n) { n.re = Math.sin(a.re) * Math.cosh(a.im); n.im = Math.cos(a.re) * Math.sinh(a.im); },
+  cos(a, n) { n.re = Math.cos(a.re) * Math.cosh(a.im); n.im = -Math.sin(a.re) * Math.sinh(a.im); },
+  tan(a, n) { const sr = Math.sin(a.re) * Math.cosh(a.im), si = Math.cos(a.re) * Math.sinh(a.im), cr = Math.cos(a.re) * Math.cosh(a.im), ci = -Math.sin(a.re) * Math.sinh(a.im), d = cr * cr + ci * ci || 1e-300; n.re = (sr * cr + si * ci) / d; n.im = (si * cr - sr * ci) / d; },
+  sinh(a, n) { n.re = Math.sinh(a.re) * Math.cos(a.im); n.im = Math.cosh(a.re) * Math.sin(a.im); },
+  cosh(a, n) { n.re = Math.cosh(a.re) * Math.cos(a.im); n.im = Math.sinh(a.re) * Math.sin(a.im); },
+  tanh(a, n) { const sr = Math.sinh(a.re) * Math.cos(a.im), si = Math.cosh(a.re) * Math.sin(a.im), cr = Math.cosh(a.re) * Math.cos(a.im), ci = Math.sinh(a.re) * Math.sin(a.im), d = cr * cr + ci * ci || 1e-300; n.re = (sr * cr + si * ci) / d; n.im = (si * cr - sr * ci) / d; },
+  abs(a, n) { n.re = Math.hypot(a.re, a.im); n.im = 0; },
+  arg(a, n) { n.re = Math.atan2(a.im, a.re); n.im = 0; },
+  re(a, n) { n.re = a.re; n.im = 0; },
+  im(a, n) { n.re = a.im; n.im = 0; },
+  conj(a, n) { n.re = a.re; n.im = -a.im; },
+  theta(a, n) { n.re = a.re >= 0 ? 1 : 0; n.im = 0; },
+  fact(a, n) { const m = Math.round(a.re); let f = 1; for (let k = 2; k <= m && k < 171; k++) f *= k; n.re = f; n.im = 0; }
+};
+FUN.ln = FUN.log;
+const RESERVED = new Set(['z', 'i', 'pi', 'sum', ...Object.keys(FUN)]);
+const nNum = (re, im) => ({ re, im: im || 0, ev() {} });
+const nRef = t => ({ re: 0, im: 0, ev() { this.re = t.re; this.im = t.im; } });
+function nBin(op, a, b) {
+  const n = { re: 0, im: 0 };
+  if (op === '+') n.ev = function () { a.ev(); b.ev(); this.re = a.re + b.re; this.im = a.im + b.im; };
+  else if (op === '-') n.ev = function () { a.ev(); b.ev(); this.re = a.re - b.re; this.im = a.im - b.im; };
+  else if (op === '*') n.ev = function () { a.ev(); b.ev(); this.re = a.re * b.re - a.im * b.im; this.im = a.re * b.im + a.im * b.re; };
+  else if (op === '/') n.ev = function () { a.ev(); b.ev(); const d = b.re * b.re + b.im * b.im; if (d === 0) { this.re = a.re * 1e150; this.im = a.im * 1e150; return; } this.re = (a.re * b.re + a.im * b.im) / d; this.im = (a.im * b.re - a.re * b.im) / d; };
+  else n.ev = function () {
+    a.ev(); b.ev();
+    if (b.im === 0 && Number.isInteger(b.re) && Math.abs(b.re) <= 64) {
+      let m = Math.abs(b.re), rr = 1, ri = 0, xr = a.re, xi = a.im;
+      while (m) { if (m & 1) { const t = rr * xr - ri * xi; ri = rr * xi + ri * xr; rr = t; } const t2 = xr * xr - xi * xi; xi = 2 * xr * xi; xr = t2; m >>= 1; }
+      if (b.re < 0) { const d = rr * rr + ri * ri; if (d === 0) { rr = 1e150; ri = 0; } else { rr = rr / d; ri = -ri / d; } }
+      this.re = rr; this.im = ri;
+    } else {
+      const r = Math.hypot(a.re, a.im); if (r === 0) { this.re = 0; this.im = 0; return; }
+      const lr = Math.log(r), li = Math.atan2(a.im, a.re), wr = b.re * lr - b.im * li, wi = b.re * li + b.im * lr, mm = Math.exp(Math.min(wr, 700));
+      this.re = mm * Math.cos(wi); this.im = mm * Math.sin(wi);
+    }
+  };
+  return n;
+}
+const nNeg = a => ({ re: 0, im: 0, ev() { a.ev(); this.re = -a.re; this.im = -a.im; } });
+const nFun = (f, a) => ({ re: 0, im: 0, ev() { a.ev(); f(a, this); } });
+const nSum = (kv, a, b, body) => ({ re: 0, im: 0, ev() { a.ev(); b.ev(); const lo = Math.round(a.re), hi = Math.min(Math.round(b.re), lo + 500); let sr = 0, si = 0; for (let k = lo; k <= hi; k++) { kv.re = k; body.ev(); sr += body.re; si += body.im; } this.re = sr; this.im = si; } });
+
+function compileExpr(src, scope, onRef) {
+  let p = 0;
+  const ws = () => { while (p < src.length && /\s/.test(src[p])) p++; };
+  const err = m => { throw new Error(m + ' (column ' + (p + 1) + ')'); };
+  const need = ch => { ws(); if (src[p] !== ch) err('Expected "' + ch + '"'); p++; };
+  const ident = () => { const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(src.slice(p)); return m ? m[0] : null; };
+  function expr(sc) { let a = term(sc); for (;;) { ws(); const c = src[p]; if (c === '+' || c === '-') { p++; a = nBin(c, a, term(sc)); } else return a; } }
+  function term(sc) { let a = unary(sc); for (;;) { ws(); const c = src[p]; if (c === '*' || c === '/') { p++; a = nBin(c, a, unary(sc)); } else return a; } }
+  function unary(sc) { ws(); const c = src[p]; if (c === '-') { p++; return nNeg(unary(sc)); } if (c === '+') { p++; return unary(sc); } return power(sc); }
+  function power(sc) { const a = atom(sc); ws(); if (src[p] === '^') { p++; return nBin('^', a, unary(sc)); } return a; }
+  function atom(sc) {
+    ws(); const c = src[p];
+    if (c === '(') { p++; const a = expr(sc); need(')'); return a; }
+    const mn = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(src.slice(p));
+    if (mn) { p += mn[0].length; return nNum(parseFloat(mn[0])); }
+    const name = ident(); if (!name) err(p >= src.length ? 'Formula ends too early' : 'Unexpected "' + c + '"');
+    p += name.length; ws();
+    if (src[p] === '(') {
+      p++;
+      if (name === 'sum') {
+        ws(); const k = ident(); if (!k) err('sum needs an index name first, as in sum(n, 1, 10, ...)'); p += k.length;
+        need(','); const a = expr(sc); need(','); const b = expr(sc); need(',');
+        const kv = nNum(0), sc2 = new Map(sc); sc2.set(k, kv); const body = expr(sc2); need(')'); return nSum(kv, a, b, body);
+      }
+      const f = FUN[name]; if (!f) err('Unknown function "' + name + '"');
+      const a = expr(sc); need(')'); return nFun(f, a);
+    }
+    const t = sc.get(name);
+    if (t) { onRef(t); return nRef(t); }
+    if (name === 'i') return nNum(0, 1);
+    if (name === 'pi') return nNum(Math.PI);
+    err('Unknown name "' + name + '". Define it on an earlier line');
+  }
+  const root = expr(scope); ws(); if (p < src.length) err('Unexpected "' + src[p] + '"');
+  return root;
+}
+function compileProgram(text) {
+  const zNode = nNum(0), scope = new Map([['z', zNode]]), zdep = new Set([zNode]);
+  const params = [], defs = []; let G = null;
+  text.split('\n').forEach((raw, li) => {
+    const line = raw.replace(/#.*$/, '').trim(); if (!line) return;
+    const eq = line.indexOf('='), where = 'Line ' + (li + 1) + ': ';
+    if (eq < 1) throw new Error(where + 'write it as name = expression');
+    const name = line.slice(0, eq).trim(), rhs = line.slice(eq + 1).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error(where + '"' + name + '" is not a valid name. Use letters, digits and _');
+    if (RESERVED.has(name)) throw new Error(where + '"' + name + '" is reserved. Pick another name');
+    const pm = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(?:\[\s*([^,\]]+),\s*([^\]]+)\])?$/.exec(rhs);
+    if (pm && name !== 'G') {
+      const v = parseFloat(pm[1]); let mn, mx;
+      if (pm[2] !== undefined) { mn = parseFloat(pm[2]); mx = parseFloat(pm[3]); if (!(mx > mn)) throw new Error(where + 'range must be [min, max] with max above min'); }
+      else if (v >= 0) { mn = 0; mx = Math.max(2, 2 * v); } else { mn = 2 * v; mx = -2 * v; }
+      const node = nNum(v); scope.set(name, node); params.push({ name, node, min: mn, max: mx, line: li, ranged: pm[2] !== undefined }); return;
+    }
+    let usesZ = false, node;
+    try { node = compileExpr(rhs, scope, t => { if (zdep.has(t)) usesZ = true; }); } catch (e) { throw new Error(where + e.message); }
+    if (usesZ) zdep.add(node);
+    scope.set(name, node); defs.push({ name, node, usesZ });
+    if (name === 'G') G = node;
+  });
+  if (!G) throw new Error('Add a line G = ... for the function to plot');
+  let aux = null; for (const d of defs) if (d.usesZ && d.name !== 'G') aux = d;
+  return { z: zNode, params, defs, G, aux };
+}
+function evalProg(pr, x, y) {
+  pr.z.re = x; pr.z.im = y;
+  const d = pr.defs; for (let k = 0; k < d.length; k++) d[k].node.ev();
+  o.re = pr.G.re; o.im = pr.G.im;
+}
+// poles of G inside the window: local maxima of |G| refined by Newton on 1/G; residue = 1 / (1/G)'
+function findPoles(pr) {
+  const nx = 180, ny = 90, a = new Float64Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { evalProg(pr, VIEW.x0 + (i + .5) / nx * 6, VIEW.y1 - (j + .5) / ny * 3); const v = Math.hypot(o.re, o.im); a[j * nx + i] = isFinite(v) ? v : 1e300; }
+  const cand = [];
+  for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const k = j * nx + i, v = a[k]; if (!(v > .5)) continue;
+    if (v >= a[k - 1] && v >= a[k + 1] && v >= a[k - nx] && v >= a[k + nx] && v >= a[k - nx - 1] && v >= a[k - nx + 1] && v >= a[k + nx - 1] && v >= a[k + nx + 1]) cand.push([v, VIEW.x0 + (i + .5) / nx * 6, VIEW.y1 - (j + .5) / ny * 3]);
+  }
+  cand.sort((p, q) => q[0] - p[0]);
+  const F = (x, y) => { evalProg(pr, x, y); const n = o.re * o.re + o.im * o.im; if (!isFinite(n)) return [0, 0]; if (!(n > 0)) return [NaN, NaN]; return [o.re / n, -o.im / n]; };
+  const out = [], h = 1e-5;
+  for (const c of cand.slice(0, 60)) {
+    let x = c[1], y = c[2], ok = false, dr = 0, di = 0, dn = 0;
+    for (let it = 0; it < 60; it++) {
+      const f = F(x, y), p1 = F(x + h, y), p2 = F(x - h, y);
+      dr = (p1[0] - p2[0]) / (2 * h); di = (p1[1] - p2[1]) / (2 * h); dn = dr * dr + di * di;
+      if (!(dn > 0) || !isFinite(dn)) break;
+      const sr = (f[0] * dr + f[1] * di) / dn, si = (f[1] * dr - f[0] * di) / dn;
+      x -= sr; y -= si; if (!isFinite(x + y)) break;
+      if (Math.hypot(sr, si) < 1e-11) { ok = true; break; }
+    }
+    if (!ok || Math.abs(x) > 3.3 || Math.abs(y) > 1.8) continue;
+    const f = F(x, y); if (!(Math.hypot(f[0], f[1]) < 1e-6)) continue;
+    const zr = dr / dn, zi = -di / dn, zm = Math.hypot(zr, zi);
+    if (!(zm > 1e-4) || zm > 1e4) continue;
+    if (out.some(q => Math.hypot(q.x - x, q.y - y) < 1e-5)) continue;
+    out.push({ x, y, zr, zi, note: 'found numerically' });
+    if (out.length >= 24) break;
+  }
+  out.sort((p, q) => p.x - q.x); out.forEach((p, i) => p.label = String(i + 1));
+  return out;
+}
+
+/* ---------- library ---------- */
+const CARDS = [
+  { cat: 'Quantum mechanics', name: 'Single level with lifetime', note: 'One pole. Lorentzian line, exponential decay.', eta: 0,
+    text: 'e0 = 0.5 [-2.5, 2.5]\ngam = 0.15 [0.01, 1]\nG = 1/(z - e0 + i*gam)' },
+  { cat: 'Quantum mechanics', name: 'Two coupled levels', note: 'Avoided crossing. Rabi oscillation in time.', eta: 0.05,
+    text: 'e1 = -0.5 [-2.5, 2.5]\ne2 = 0.5 [-2.5, 2.5]\nt = 0.4 [0, 1.5]\nS = t^2/(z - e2)\nG = 1/(z - e1 - S)' },
+  { cat: 'Quantum mechanics', name: 'Damped harmonic oscillator', note: 'Phonon or photon propagator. Poles at +W and −W.', eta: 0,
+    text: 'W = 1 [0.2, 2.5]\ngam = 0.15 [0, 1.5]\nG = 2*W/(z^2 + i*gam*z - W^2)' },
+  { cat: 'Quantum mechanics', name: 'Level in a band (Fano–Anderson)', note: 'Resonance inside the band, bound state outside.', eta: 0.02,
+    text: 'e0 = 0.4 [-2.5, 2.5]\nV = 0.45 [0.05, 1.5]\nD = 1.5 [0.5, 2.5]\ngb = 2*(z - z*sqrt(1 - D^2/z^2))/D^2\nS = V^2*gb\nG = 1/(z - e0 - S)' },
+  { cat: 'Quantum mechanics', name: 'Fano dip', note: 'The band seen through the level: asymmetric dip.', eta: 0.02,
+    text: 'e0 = 0.4 [-2.5, 2.5]\nV = 0.3 [0.05, 1.5]\nD = 1.5 [0.5, 2.5]\ngb = 2*(z - z*sqrt(1 - D^2/z^2))/D^2\nGd = 1/(z - e0 - V^2*gb)\nG = gb + V^2*gb^2*Gd' },
+  { cat: 'Bands and continua', name: 'Semicircular band', note: 'Bethe lattice. Square-root edges.', eta: 0.02,
+    text: 'D = 1.5 [0.5, 2.5]\nG = 2*(z - z*sqrt(1 - D^2/z^2))/D^2' },
+  { cat: 'Bands and continua', name: '1D chain, van Hove edges', note: 'Inverse square-root divergence at both edges.', eta: 0.03,
+    text: 'D = 2 [0.5, 2.8]\nG = 1/(z*sqrt(1 - D^2/z^2))' },
+  { cat: 'Bands and continua', name: 'Flat density of states', note: 'Step edges in Im G, logarithms in Re G.', eta: 0.02,
+    text: 'D = 1.5 [0.5, 2.5]\nG = log((z + D)/(z - D))/(2*D)' },
+  { cat: 'Bands and continua', name: '3D band edge', note: 'Square-root onset of a parabolic band.', eta: 0.02,
+    text: 'E0 = -1 [-2.5, 2.5]\nG = sqrt(E0 - z)' },
+  { cat: 'Bands and continua', name: 'BCS density of states', note: 'Gap with coherence peaks at ±Δ.', eta: 0.02,
+    text: 'Dl = 0.8 [0.05, 2]\nG = -z/sqrt(Dl^2 - z^2)' },
+  { cat: 'Many-body and GW', name: 'GW: quasiparticle and plasmon satellite', note: 'Single plasmon-pole self-energy.', eta: 0,
+    text: 'e0 = 0.8 [-2.5, 2.5]\nWp = 1.6 [0.2, 3]\ng = 0.6 [0, 1.5]\ngam = 0.15 [0.01, 1]\nd = 0.03 [0.005, 0.5]\nS = g^2/(z - e0 + Wp + i*gam)\nG = 1/(z - e0 - S + i*d)' },
+  { cat: 'Many-body and GW', name: 'Cumulant satellite series', note: 'Poisson weights, replicas spaced by the plasmon energy.', eta: 0,
+    text: 'e0 = 1.5 [-2.5, 2.5]\nWp = 1 [0.2, 2]\na = 0.8 [0, 3]\ngam = 0.06 [0.01, 0.5]\nG = sum(n, 0, 8, exp(-a)*a^n/fact(n)/(z - e0 + n*Wp + i*gam*(n + 1)))' },
+  { cat: 'Many-body and GW', name: 'Hubbard atom, Mott gap', note: 'Σ has a pole at the Fermi level, so G has a zero there.', eta: 0,
+    text: 'U = 2 [0, 5]\nd = 0.03 [0.005, 0.5]\nS = U^2/(4*(z + i*d))\nG = 1/(z + i*d - S)' },
+  { cat: 'Many-body and GW', name: 'Fermi liquid quasiparticle', note: 'Im Σ ∝ ω². Only meaningful near ω = 0.', eta: 0,
+    text: 'e0 = 0.3 [-2.5, 2.5]\nlam = 0.8 [0, 3]\na = 0.3 [0, 1]\nS = -lam*z - i*a*z^2\nG = 1/(z - e0 - S)' },
+  { cat: 'Many-body and GW', name: 'BCS quasiparticle', note: 'Particle and hole poles at ±E with weights u² and v².', eta: 0,
+    text: 'xi = 0.6 [-2.5, 2.5]\nDl = 0.8 [0, 2]\nd = 0.03 [0.005, 0.5]\nG = (z + i*d + xi)/((z + i*d)^2 - xi^2 - Dl^2)' },
+  { cat: 'Many-body and GW', name: 'Exciton series below the gap', note: 'Hydrogenic levels merging into the continuum.', eta: 0,
+    text: 'Eg = 1 [-1, 2.5]\nRy = 1.5 [0.1, 3]\ngam = 0.02 [0.005, 0.3]\nG = sum(n, 1, 14, (2*Ry/n^3)/(z - Eg + Ry/n^2 + i*gam)) + log(Eg - z - i*gam)' },
+  { cat: 'Optics and response', name: 'Lorentz oscillator ε(ω)', note: 'Im ε is positive: opposite sign convention to G.', eta: 0,
+    text: 'w0 = 1 [0.2, 2.5]\nwp = 1.2 [0, 3]\ngam = 0.15 [0.01, 1]\nG = 1 + wp^2/(w0^2 - z^2 - i*gam*z)' },
+  { cat: 'Optics and response', name: 'Drude metal ε(ω)', note: 'Pole at ω = 0, zero crossing at the plasma frequency.', eta: 0,
+    text: 'wp = 1.5 [0.2, 3]\ngam = 0.2 [0.01, 1]\nG = 1 - wp^2/(z*(z + i*gam))' },
+  { cat: 'Optics and response', name: 'Loss function 1/ε', note: 'Zero of ε becomes the plasmon pole.', eta: 0,
+    text: 'wp = 1.5 [0.2, 3]\ngam = 0.2 [0.01, 1]\neps = 1 - wp^2/(z*(z + i*gam))\nG = 1/eps' },
+  { cat: 'Optics and response', name: 'Plasmon-pole screening', note: 'Model inverse dielectric function used in GW.', eta: 0,
+    text: 'Wt = 1.4 [0.2, 2.8]\nWp = 1.2 [0, 3]\nd = 0.08 [0.01, 0.5]\nG = 1 + Wp^2/((z + i*d)^2 - Wt^2)' }
+];
+
+/* ---------- state ---------- */
+const S = {
+  scene: 'write', mode: 'im', view3d: false, az: -0.45, el: 0.62, clip: 6,
+  eta: 0, t: 1.5, playing: false, hoverW: null,
+  text: CARDS[10].text, prog: null, progVer: 0,
+  poles: [{ x: 0.6, y: -0.10, Z: 0.6, phi: 0 }, { x: 1.3, y: -0.25, Z: 0.4, phi: 0 }],
+  dy: { ax: -0.4, ay: -0.03, bx: 0.9, by: -0.12, g: 0.5 },
+  fa: { eps: 0.4, V: 0.45, D: 1.5, sheet2: false },
+  ch: { N: 12, D: 2 }
+};
+try { const t = localStorage.getItem('gfx.text'); if (t) S.text = t; } catch (_) {}
+const PRESETS = {
+  'One quasiparticle': [{ x: 0.8, y: -0.15, Z: 1, phi: 0 }],
+  'Two poles, beating': [{ x: 0.7, y: -0.06, Z: 0.5, phi: 0 }, { x: 1.1, y: -0.06, Z: 0.5, phi: 0 }],
+  'Hole above, particle below': [{ x: -1.0, y: 0.12, Z: 0.6, phi: 0 }, { x: 0.9, y: -0.12, Z: 0.6, phi: 0 }],
+  'Interfering residues': [{ x: 0.3, y: -0.6, Z: 1, phi: 0 }, { x: 0.7, y: -0.06, Z: 0.12, phi: -90 * DEG }]
+};
+
+/* ---------- scenes ---------- */
+const scenes = {
+  write: {
+    tab: 'Write your own', eta0: 0.05, T: 40, list: [], ver: -1,
+    prep() {
+      const pr = S.prog; this.negTime = false;
+      if (!pr) { this.list = []; this.qw = null; return; }
+      if (this.ver !== S.progVer) { this.list = findPoles(pr); this.ver = S.progVer; }
+      // Fourier transform of -Im G / pi sampled on the line
+      const M = 2400, W = 12, y = Math.max(Math.abs(S.eta), 0.03) * (S.eta < 0 ? -1 : 1), qw = new Float64Array(M), qA = new Float64Array(M);
+      for (let k = 0; k < M; k++) { const w = -W + (k + .5) * 2 * W / M; evalProg(pr, w, y); qw[k] = w; qA[k] = isFinite(o.im) ? -o.im / Math.PI * (2 * W / M) : 0; }
+      this.qw = qw; this.qA = qA;
+    },
+    G(x, y) { if (S.prog) evalProg(S.prog, x, y); else { o.re = 0; o.im = 0; } },
+    timeG(t) {
+      if (t < 0 || !this.qw) { o.re = 0; o.im = 0; return; }
+      const qw = this.qw, qA = this.qA; let re = 0, im = 0;
+      for (let k = 0; k < qw.length; k++) { re -= qA[k] * Math.sin(qw[k] * t); im -= qA[k] * Math.cos(qw[k] * t); }
+      o.re = re; o.im = im;
+    },
+    handles() { return []; },
+    marks() { const many = this.list.length > 10; return this.list.map(p => ({ x: p.x, y: p.y, label: many ? '' : p.label, cross: true })); }
+  },
+
+  poles: {
+    tab: 'Poles and residues', eta0: 0, T: 40,
+    formula: '<i>G</i>(<i>z</i>) = Σ<sub><i>i</i></sub> <i>Z<sub>i</sub></i> e<sup>i<i>φ<sub>i</sub></i></sup> / (<i>z</i> − <i>z<sub>i</sub></i>)<small>Every Green\'s function of a finite system is this sum. A pole at <i>z<sub>i</sub></i> = <i>ε</i> − i<i>γ</i> is an oscillation at frequency <i>ε</i> that decays at rate <i>γ</i>.</small>',
+    tips: [
+      '<b>Type a pole position</b> in the number boxes, or drag its cross in the 2D map.',
+      '<b>Move a pole down.</b> Its peak on the line widens and G(t) dies faster. Peak width is the distance from pole to line.',
+      '<b>Put a pole above the real axis.</b> It stops contributing at t &gt; 0 and propagates backward in time: a hole in the time-ordered G.',
+      '<b>Turn a residue phase φ.</b> The Lorentzian becomes asymmetric and −Im G can go negative, as in off-diagonal elements G<sub>ij</sub>.'
+    ],
+    prep() {
+      this.list = S.poles.map((p, i) => ({ x: p.x, y: p.y, zr: p.Z * Math.cos(p.phi), zi: p.Z * Math.sin(p.phi), label: String(i + 1), note: p.y <= 0 ? 'forward in time (t > 0)' : 'backward in time (t < 0)' }));
+      this.negTime = S.poles.some(p => p.y > 0);
+    },
+    G(x, y) { sumPoles(this.list, x, y); },
+    timeG(t) { timePoles(this.list, t); },
+    handles() {
+      return S.poles.map((p, i) => ({ x: p.x, y: p.y, label: String(i + 1), cross: true,
+        move(x, y) { p.x = clamp(x, VIEW.x0 + .05, VIEW.x1 - .05); p.y = clamp(y, VIEW.y0 + .05, VIEW.y1 - .05); } }));
+    },
+    marks() { return []; }
+  },
+
+  dyson: {
+    tab: 'Dyson: level + boson', eta0: 0, T: 60,
+    formula: '<i>G</i>(<i>z</i>) = 1 / (<i>z</i> − <i>ε</i> − Σ(<i>z</i>)), &nbsp; Σ(<i>z</i>) = <i>g</i>² / (<i>z</i> − Ω)<small>A bare level ε coupled to one excitation at Ω. This is the single-pole self-energy behind plasmon-pole models: one quasiparticle and one satellite.</small>',
+    tips: [
+      '<b>Raise g.</b> One pole becomes two. They repel and share the weight: Z₁ + Z₂ = 1 always.',
+      '<b>Move Ω across ε.</b> Avoided crossing. The two poles exchange character and weight.',
+      '<b>Graphical solution.</b> Poles sit where the line ω − ε meets Re Σ. A steep Σ at the crossing means small Z.',
+      '<b>The small ring</b> is the zero of G. It sits on the pole of Σ.'
+    ],
+    prep() {
+      const d = S.dy, mr = (d.ax + d.bx) / 2, mi = (d.ay + d.by) / 2, dr = (d.ax - d.bx) / 2, di = (d.ay - d.by) / 2;
+      let r = csqrt(dr * dr - di * di + d.g * d.g, 2 * dr * di);
+      if (Math.hypot(r[0], r[1]) < 1e-9) r = [1e-9, 0];
+      const n4 = 4 * (r[0] * r[0] + r[1] * r[1]);
+      this.list = [1, -1].map((sg, i) => {
+        const x = mr + sg * r[0], y = mi + sg * r[1];
+        const nr = x - d.bx, ni = y - d.by, qr = sg * 2 * r[0], qi = sg * 2 * r[1];     // Z = (z - b) / (±2r)
+        return { x, y, zr: (nr * qr + ni * qi) / n4, zi: (ni * qr - nr * qi) / n4, label: i ? 'B' : 'A', note: '' };
+      });
+      const w = this.list.map(p => Math.hypot(p.zr, p.zi));
+      this.list[0].note = w[0] >= w[1] ? 'quasiparticle (larger weight)' : 'satellite';
+      this.list[1].note = w[1] > w[0] ? 'quasiparticle (larger weight)' : 'satellite';
+      this.negTime = false; this.eps = d.ax;
+    },
+    G(x, y) { sumPoles(this.list, x, y); },
+    sigma(x, y) { const d = S.dy, dx = x - d.bx, dyy = y - d.by, n = dx * dx + dyy * dyy || 1e-300; o.re = d.g * d.g * dx / n; o.im = -d.g * d.g * dyy / n; },
+    timeG(t) { timePoles(this.list, t); },
+    handles() {
+      const d = S.dy;
+      return [
+        { x: d.ax, y: d.ay, label: 'ε', move(x, y) { d.ax = clamp(x, -2.9, 2.9); d.ay = clamp(y, -1.4, -0.004); } },
+        { x: d.bx, y: d.by, label: 'Ω', move(x, y) { d.bx = clamp(x, -2.9, 2.9); d.by = clamp(y, -1.4, -0.004); } }
+      ];
+    },
+    marks() { return this.list.map(p => ({ x: p.x, y: p.y, label: p.label, cross: true })); }
+  },
+
+  continuum: {
+    tab: 'Level in a continuum', eta0: 0.02, T: 30,
+    formula: '<i>G</i>(<i>z</i>) = 1 / (<i>z</i> − <i>ε</i> − Σ(<i>z</i>)), &nbsp; Σ(<i>z</i>) = <i>V</i>² <i>g</i><sub>band</sub>(<i>z</i>)<small>A level coupled to a band of half-width D with semicircular density of states. The band turns the self-energy pole into a branch cut on [−D, D].</small>',
+    tips: [
+      '<b>Level inside the band.</b> There is no pole on this sheet at all. The peak on the real axis comes from a pole hidden behind the cut. Tick the second sheet to see it.',
+      '<b>Raise V, or move ε out of the band.</b> A true pole leaves the band edge: a bound state with Z &lt; 1. G(t) then never dies out.',
+      '<b>Time plot.</b> Dashed curve is the hidden pole alone, a pure exponential. The real G(t) follows it, then departs because the band has edges.'
+    ],
+    prep() {
+      const f = S.fa, D = f.D, a = 2 * f.V * f.V / (D * D), e = f.eps;
+      const A2 = 1 - 2 * a, B = -2 * (1 - a) * e, C = e * e + a * a * D * D;
+      const list = [];
+      const real = r => {
+        if (!(Math.abs(r) > D)) return;
+        const sI = Math.sign(r) * Math.sqrt(r * r - D * D);
+        const onI = Math.abs((1 - a) * r - e + a * sI) < 1e-7 * (1 + Math.abs(r));
+        if (onI) list.push({ x: r, y: 0, zr: 1 / (1 - a * (1 - r / sI)), zi: 0, label: 'b', note: 'bound state, physical sheet' });
+        else list.push({ x: r, y: 0, zr: 1 / (1 - a * (1 + r / sI)), zi: 0, label: 'v', note: 'virtual state, second sheet', hidden: true });
+      };
+      if (Math.abs(A2) < 1e-9) { if (Math.abs(B) > 1e-12) real(-C / B); }
+      else {
+        const disc = B * B - 4 * A2 * C;
+        if (disc >= 0) { const q = Math.sqrt(disc); real((-B + q) / (2 * A2)); real((-B - q) / (2 * A2)); }
+        else {
+          const x = -B / (2 * A2), y = -Math.sqrt(-disc) / (2 * Math.abs(A2));
+          const s = sBranch(x, y, D), sn = s[0] * s[0] + s[1] * s[1];
+          const rr = (x * s[0] + y * s[1]) / sn, ri = (y * s[0] - x * s[1]) / sn;          // z / s_I
+          const dr = 1 - a * (1 + rr), di = -a * ri, dn = dr * dr + di * di;               // 1 - Σ_II'
+          list.push({ x, y, zr: dr / dn, zi: -di / dn, label: 'r', note: 'resonance, second sheet', hidden: true });
+        }
+      }
+      this.list = list; this.negTime = false; this.eps = e; this.a = a;
+      // continuum part of the spectral function, ω = D sin θ
+      const M = 1500, qw = new Float64Array(M), qA = new Float64Array(M); let wsum = 0;
+      for (let k = 0; k < M; k++) {
+        const th = -Math.PI / 2 + (k + .5) * Math.PI / M, w = D * Math.sin(th), sq = D * Math.cos(th);
+        const u = (1 - a) * w - e;
+        qw[k] = w; qA[k] = (a * sq / (u * u + a * a * sq * sq)) / Math.PI * sq * (Math.PI / M); wsum += qA[k];
+      }
+      this.qw = qw; this.qA = qA; this.contW = wsum;
+    },
+    G(x, y) {
+      const f = S.fa, a = this.a; let s = sBranch(x, y, f.D);
+      if (f.sheet2 && y < 0) s = [-s[0], -s[1]];
+      const dr = (1 - a) * x - f.eps + a * s[0], di = (1 - a) * y + a * s[1], n = dr * dr + di * di || 1e-300;
+      o.re = dr / n; o.im = -di / n;
+    },
+    sigma(x, y) { const f = S.fa, a = this.a, s = sBranch(x, y, f.D); o.re = a * (x - s[0]); o.im = a * (y - s[1]); },
+    timeG(t) {
+      if (t < 0) { o.re = 0; o.im = 0; return; }
+      timePoles(this.list, t); let re = o.re, im = o.im;
+      const qw = this.qw, qA = this.qA;
+      for (let k = 0; k < qw.length; k++) { re -= qA[k] * Math.sin(qw[k] * t); im -= qA[k] * Math.cos(qw[k] * t); }   // -i ∫ A e^{-iωt}
+      o.re = re; o.im = im;
+    },
+    timeRef(t) { const r = this.list.find(p => p.label === 'r'); return r && t >= 0 ? Math.hypot(r.zr, r.zi) * Math.exp(r.y * t) : NaN; },
+    refName: 'hidden pole alone',
+    handles() { const f = S.fa; return [{ x: f.eps, y: 0, label: 'ε', move(x) { f.eps = clamp(x, -2.9, 2.9); } }]; },
+    marks() { return this.list.map(p => ({ x: p.x, y: p.y, label: p.label, cross: true, ghost: p.hidden && !S.fa.sheet2 })); }
+  },
+
+  chain: {
+    tab: 'Discrete to continuum', eta0: 0.08, T: 100,
+    formula: '<i>G<sub>N</sub></i>(<i>z</i>) = (1/<i>N</i>) Σ<sub><i>k</i></sub> 1 / (<i>z</i> − <i>ε<sub>k</sub></i>), &nbsp; <i>ε<sub>k</sub></i> = −<i>D</i> cos <i>k</i><small>Local Green\'s function of a tight-binding chain sampled on N k-points. For N → ∞ the poles merge into a branch cut with van Hove edges.</small>',
+    tips: [
+      '<b>Raise N.</b> The row of poles closes into a cut. Dashed curves are the N → ∞ limit.',
+      '<b>Raise η above the level spacing.</b> The curve turns smooth. Below it you see one spike per k-point. This is k-grid against broadening.',
+      '<b>Time plot.</b> Finite N gives a revival at late time that is not physics. N → ∞ only decays, as the Bessel function J₀(Dt).'
+    ],
+    prep() {
+      const c = S.ch, N = c.N, e = new Float64Array(N);
+      for (let j = 0; j < N; j++) e[j] = -c.D * Math.cos(Math.PI * (j + .5) / N);
+      this.e = e;
+      if (!this.ref || this.refD !== c.D) { const R = 800, r = new Float64Array(R); for (let j = 0; j < R; j++) r[j] = c.D * Math.cos(Math.PI * (j + .5) / R); this.ref = r; this.refD = c.D; }
+      this.list = []; this.negTime = false;
+    },
+    G(x, y) { const e = this.e, N = e.length; let re = 0, im = 0; for (let j = 0; j < N; j++) { const dx = x - e[j], n = dx * dx + y * y || 1e-300; re += dx / n; im -= y / n; } o.re = re / N; o.im = im / N; },
+    Gref(x, y) { const s = sBranch(x, y, S.ch.D), n = s[0] * s[0] + s[1] * s[1] || 1e-300; o.re = s[0] / n; o.im = -s[1] / n; },
+    timeG(t) { if (t < 0) { o.re = 0; o.im = 0; return; } const e = this.e, N = e.length; let re = 0, im = 0; for (let j = 0; j < N; j++) { re -= Math.sin(e[j] * t); im -= Math.cos(e[j] * t); } o.re = re / N; o.im = im / N; },
+    timeRef(t) { if (t < 0) return NaN; const r = this.ref; let s = 0; for (let j = 0; j < r.length; j++) s += Math.cos(r[j] * t); return Math.abs(s / r.length); },
+    refName: 'N → ∞, |J₀(Dt)|',
+    handles() { return []; },
+    marks() { return []; }
+  }
+};
+
+/* ---------- palette ---------- */
+let P = null;
+function hexRgb(h) { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function readPal() {
+  const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue(n).trim();
+  P = { surface: g('--surface'), ink: g('--ink'), ink2: g('--ink2'), grid: g('--grid'), axis: g('--axis'), re: g('--re'), im: g('--im'), spec: g('--spec'),
+    neg: hexRgb(g('--neg')), pos: hexRgb(g('--pos')), mid: hexRgb(g('--mid')), seq0: hexRgb(g('--seq0')), seq1: hexRgb(g('--seq1')), dark: g('--dark') === '1' };
+}
+function hsl(h, s, l) { const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0) * 255, f(8) * 255, f(4) * 255]; }
+let CR = 0, CG = 0, CB = 0;
+function colorOf(re, im) {
+  const mode = S.mode;
+  if (mode === 're' || mode === 'im') {
+    const v = mode === 're' ? re : im, u = Math.pow(Math.abs(v) / (Math.abs(v) + 1.2), .8), c = v >= 0 ? P.pos : P.neg, m = P.mid;
+    CR = m[0] + (c[0] - m[0]) * u; CG = m[1] + (c[1] - m[1]) * u; CB = m[2] + (c[2] - m[2]) * u;
+  } else if (mode === 'abs') {
+    const u = clamp((Math.log10(Math.hypot(re, im) + 1e-12) + 1) / 2.2, 0, 1), a = P.seq0, b = P.seq1;
+    CR = a[0] + (b[0] - a[0]) * u; CG = a[1] + (b[1] - a[1]) * u; CB = a[2] + (b[2] - a[2]) * u;
+  } else {
+    const a = Math.atan2(im, re) / DEG, lm = Math.log2(Math.hypot(re, im) + 1e-12), fr = lm - Math.floor(lm);
+    const c = hsl((a + 360) % 360, .78, (P.dark ? .44 : .56) + .16 * (fr - .5)); CR = c[0]; CG = c[1]; CB = c[2];
+  }
+  if (!isFinite(CR + CG + CB)) { CR = P.mid[0]; CG = P.mid[1]; CB = P.mid[2]; }
+}
+
+/* ---------- canvas helpers ---------- */
+function fit(cv, hCss) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = hCss || cv.clientHeight;
+  if (hCss) cv.style.height = hCss + 'px';
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+function niceCeil(v) { if (!(v > 0) || !isFinite(v)) return 1; const e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e; return (f <= 1 ? 1 : f <= 1.2 ? 1.2 : f <= 1.5 ? 1.5 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 3 ? 3 : f <= 4 ? 4 : f <= 5 ? 5 : f <= 6 ? 6 : f <= 8 ? 8 : 10) * e; }
+function ticks(a, b, n) { const raw = (b - a) / n, e = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / e, st = (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * e, out = []; for (let v = Math.ceil(a / st - 1e-9) * st; v <= b + st * 1e-6; v += st) out.push(Math.abs(v) < st * 1e-6 ? 0 : v); return out; }
+const tf = v => (Math.round(v * 1000) / 1000).toString().replace('-', '−');
+const num = (v, d = 3) => isFinite(v) ? (v < 0 ? '−' : '') + Math.abs(v).toFixed(d) : '∞';
+const cnum = (x, y, d = 3) => num(x, d) + (y < 0 ? ' − ' : ' + ') + Math.abs(y).toFixed(d) + 'i';
+const r4 = v => String(Math.round(v * 1e4) / 1e4);
+const MARG = { l: 46, r: 14, t: 10, b: 38 };
+const bodyFont = () => getComputedStyle(document.body).fontFamily;
+
+function pill(ctx, text, x, y) {
+  ctx.font = '11px ' + bodyFont(); const w = ctx.measureText(text).width + 8;
+  ctx.globalAlpha = .86; ctx.fillStyle = P.surface; ctx.beginPath(); ctx.roundRect(x, y - 8, w, 16, 4); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.fillStyle = P.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, x + 4, y + .5);
+}
+
+/* ---------- generic line plot ---------- */
+function linePlot(cv, cfg) {
+  const { ctx, w, h } = fit(cv), m = MARG, pw = w - m.l - m.r, ph = h - m.t - m.b;
+  const [x0, x1] = cfg.xr, [y0, y1] = cfg.yr;
+  const X = x => m.l + (x - x0) / (x1 - x0) * pw, Y = y => m.t + (y1 - y) / (y1 - y0) * ph;
+  ctx.font = '11px ' + bodyFont(); ctx.lineWidth = 1;
+  ctx.strokeStyle = P.grid; ctx.fillStyle = P.ink2;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const v of ticks(x0, x1, 6)) { const px = Math.round(X(v)) + .5; ctx.beginPath(); ctx.moveTo(px, m.t); ctx.lineTo(px, m.t + ph); ctx.stroke(); ctx.fillText(tf(v), px, m.t + ph + 5); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of ticks(y0, y1, 4)) { const py = Math.round(Y(v)) + .5; ctx.beginPath(); ctx.moveTo(m.l, py); ctx.lineTo(m.l + pw, py); ctx.stroke(); ctx.fillText(tf(v), m.l - 6, py); }
+  if (y0 < 0 && y1 > 0) { ctx.strokeStyle = P.axis; const py = Math.round(Y(0)) + .5; ctx.beginPath(); ctx.moveTo(m.l, py); ctx.lineTo(m.l + pw, py); ctx.stroke(); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = P.ink2; ctx.fillText(cfg.xlabel, m.l + pw / 2, h - 2);
+  ctx.save(); ctx.beginPath(); ctx.rect(m.l, m.t, pw, ph); ctx.clip();
+  for (const v of (cfg.vlines || [])) { ctx.strokeStyle = P.ink2; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(X(v.x), m.t); ctx.lineTo(X(v.x), m.t + ph); ctx.stroke(); ctx.setLineDash([]); }
+  const trace = s => { const xs = s.xs, ys = s.ys; ctx.beginPath(); let pen = false; for (let i = 0; i < xs.length; i++) { const y = ys[i]; if (!isFinite(y)) { pen = false; continue; } const px = X(xs[i]), py = Y(clamp(y, y0 - (y1 - y0), y1 + (y1 - y0))); if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; } } };
+  for (const s of cfg.series) {
+    if (s.fill) { trace(s); ctx.lineTo(X(s.xs[s.xs.length - 1]), Y(0)); ctx.lineTo(X(s.xs[0]), Y(0)); ctx.closePath(); ctx.globalAlpha = .22; ctx.fillStyle = s.color; ctx.fill(); ctx.globalAlpha = 1; }
+    trace(s); ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 2; ctx.setLineDash(s.dash ? [5, 4] : []); ctx.globalAlpha = s.alpha || 1; ctx.lineJoin = 'round';
+    ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  for (const v of (cfg.vlines || [])) if (v.label) pill(ctx, v.label, clamp(X(v.x) + 4, m.l, m.l + pw - 60), m.t + 12 + (v.row || 0) * 18);
+  const hx = cfg.hoverX;
+  if (hx != null && hx >= x0 && hx <= x1) {
+    ctx.strokeStyle = P.ink2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(hx), m.t); ctx.lineTo(X(hx), m.t + ph); ctx.stroke();
+    for (const s of cfg.series) { if (s.noTip) continue; const i = nearest(s.xs, hx), y = s.ys[i]; if (!isFinite(y) || y < y0 || y > y1) continue; ctx.beginPath(); ctx.arc(X(s.xs[i]), Y(y), 4, 0, 7); ctx.fillStyle = s.color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = P.surface; ctx.stroke(); }
+  }
+  if (cfg.cursorX != null) { ctx.strokeStyle = P.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(cfg.cursorX), m.t); ctx.lineTo(X(cfg.cursorX), m.t + ph); ctx.stroke(); }
+  ctx.restore();
+  cv._cfg = cfg; cv._inv = px => x0 + (px - m.l) / pw * (x1 - x0);
+}
+function nearest(xs, x) { const n = xs.length, i = Math.round((x - xs[0]) / (xs[n - 1] - xs[0]) * (n - 1)); return clamp(i, 0, n - 1); }
+function attachTip(cv, tip, redraw, shareOmega) {
+  const leave = () => { cv._hover = null; tip.style.display = 'none'; if (S.hoverW != null) { S.hoverW = null; drawPlane(); } redraw(); };
+  cv.addEventListener('pointermove', e => {
+    const cfg = cv._cfg; if (!cfg || !cfg.series) return;
+    const r = cv.getBoundingClientRect(), x = cv._inv(e.clientX - r.left);
+    if (x < cfg.xr[0] || x > cfg.xr[1]) { leave(); return; }
+    cv._hover = x; if (shareOmega() && !S.view3d) { S.hoverW = x; drawPlane(); }
+    redraw();
+    let html = '<b>' + cfg.xname + ' = ' + num(x, 2) + '</b>';
+    for (const s of cfg.series) { if (s.noTip) continue; const v = s.ys[nearest(s.xs, x)]; html += '<div><i style="background:' + s.color + '"></i>' + s.name + '<em>' + num(v) + '</em></div>'; }
+    tip.innerHTML = html; tip.style.display = 'block';
+    const tw = tip.offsetWidth, px = e.clientX - r.left;
+    tip.style.left = (px + 14 + tw > r.width ? px - tw - 14 : px + 14) + 'px'; tip.style.top = '8px';
+  });
+  cv.addEventListener('pointerleave', leave);
+}
+
+/* ---------- complex plane, 2D ---------- */
+const FW = 320, FH = 160, field = document.createElement('canvas'); field.width = FW; field.height = FH;
+const fctx = field.getContext('2d');
+function renderField() {
+  const sc = scenes[S.scene], img = fctx.createImageData(FW, FH), d = img.data;
+  let k = 0;
+  for (let j = 0; j < FH; j++) {
+    const y = VIEW.y1 - (j + .5) / FH * (VIEW.y1 - VIEW.y0);
+    for (let i = 0; i < FW; i++, k += 4) {
+      sc.G(VIEW.x0 + (i + .5) / FW * (VIEW.x1 - VIEW.x0), y);
+      colorOf(o.re, o.im); d[k] = CR; d[k + 1] = CG; d[k + 2] = CB; d[k + 3] = 255;
+    }
+  }
+  fctx.putImageData(img, 0, 0);
+}
+let PM = null;   // plane mapping, null while the 3D view is shown
+function drawPlane() {
+  const cv = $('#cvPlane');
+  if (S.view3d) return draw3D(cv);
+  const m = MARG, pw0 = cv.clientWidth - m.l - m.r, phT = Math.round(pw0 * (VIEW.y1 - VIEW.y0) / (VIEW.x1 - VIEW.x0));
+  const { ctx, w, h } = fit(cv, phT + m.t + m.b), pw = w - m.l - m.r, ph = h - m.t - m.b;
+  const X = x => m.l + (x - VIEW.x0) / (VIEW.x1 - VIEW.x0) * pw, Y = y => m.t + (VIEW.y1 - y) / (VIEW.y1 - VIEW.y0) * ph;
+  PM = { X, Y, ix: px => VIEW.x0 + (px - m.l) / pw * (VIEW.x1 - VIEW.x0), iy: py => VIEW.y1 - (py - m.t) / ph * (VIEW.y1 - VIEW.y0), m, pw, ph };
+  const sc = scenes[S.scene], font = bodyFont();
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(field, m.l, m.t, pw, ph);
+  ctx.font = '11px ' + font; ctx.fillStyle = P.ink2; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let v = -3; v <= 3; v++) ctx.fillText(tf(v), X(v), m.t + ph + 5);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let v = -1; v <= 1; v++) ctx.fillText(tf(v), m.l - 6, Y(v));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('Re z', m.l + pw / 2, h - 2);
+  ctx.save(); ctx.translate(11, m.t + 4); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText('Im z', 0, 0); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(m.l, m.t, pw, ph); ctx.clip();
+  ctx.strokeStyle = P.ink; ctx.globalAlpha = .45; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(m.l, Y(0) + .5); ctx.lineTo(m.l + pw, Y(0) + .5); ctx.stroke(); ctx.globalAlpha = 1;
+  const bar = (a, b) => { ctx.strokeStyle = P.ink; ctx.lineWidth = 4; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(X(a), Y(0)); ctx.lineTo(X(b), Y(0)); ctx.stroke(); };
+  if (S.scene === 'continuum') {
+    const D = S.fa.D;
+    if (S.fa.sheet2) { bar(VIEW.x0, -D); bar(D, VIEW.x1); pill(ctx, 'second sheet shown below the axis', m.l + 8, m.t + ph - 14); }
+    else { bar(-D, D); pill(ctx, 'branch cut', X(-D) + 4, Y(0) - 14); }
+  }
+  if (S.scene === 'chain') {
+    const e = sc.e; ctx.strokeStyle = P.ink; ctx.lineWidth = e.length > 50 ? 1 : 1.6;
+    for (let j = 0; j < e.length; j++) { const px = X(e[j]), py = Y(0), r = e.length > 50 ? 3 : 4; ctx.beginPath(); ctx.moveTo(px - r, py - r); ctx.lineTo(px + r, py + r); ctx.moveTo(px - r, py + r); ctx.lineTo(px + r, py - r); ctx.stroke(); }
+  }
+  const ly = Y(S.eta);
+  ctx.strokeStyle = P.surface; ctx.lineWidth = 4; ctx.globalAlpha = .7; ctx.beginPath(); ctx.moveTo(m.l, ly); ctx.lineTo(m.l + pw, ly); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = P.ink; ctx.lineWidth = 1.6; ctx.setLineDash([7, 4]); ctx.beginPath(); ctx.moveTo(m.l, ly); ctx.lineTo(m.l + pw, ly); ctx.stroke(); ctx.setLineDash([]);
+  pill(ctx, 'η = ' + num(S.eta), m.l + pw - 78, clamp(ly - 13, m.t + 10, m.t + ph - 10));
+  if (S.hoverW != null) { ctx.strokeStyle = P.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(S.hoverW), m.t); ctx.lineTo(X(S.hoverW), m.t + ph); ctx.stroke(); ctx.beginPath(); ctx.arc(X(S.hoverW), ly, 4, 0, 7); ctx.fillStyle = P.ink; ctx.fill(); ctx.strokeStyle = P.surface; ctx.lineWidth = 2; ctx.stroke(); }
+  // crosses are poles of G, rings are things you drag
+  const cross = (px, py, ghost) => { for (const pass of [0, 1]) { ctx.strokeStyle = pass ? P.ink : P.surface; ctx.lineWidth = pass ? 2.2 : 5; ctx.lineCap = 'round'; ctx.globalAlpha = ghost ? .55 : 1; if (ghost && pass) ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(px - 6, py - 6); ctx.lineTo(px + 6, py + 6); ctx.moveTo(px - 6, py + 6); ctx.lineTo(px + 6, py - 6); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; } };
+  const ring = (px, py, r) => { ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fillStyle = P.surface; ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 2; ctx.stroke(); };
+  for (const mk of sc.marks()) { cross(X(mk.x), Y(mk.y), mk.ghost); if (mk.label) pill(ctx, mk.label + (mk.ghost ? ' (hidden)' : ''), X(mk.x) + 10, Y(mk.y) + 14); }
+  if (S.scene === 'dyson') ring(X(S.dy.bx), Y(S.dy.by), 3);
+  for (const hd of sc.handles()) { if (hd.cross) cross(X(hd.x), Y(hd.y)); else ring(X(hd.x), Y(hd.y), 7); pill(ctx, hd.label, X(hd.x) + 11, Y(hd.y) - 13); }
+  ctx.restore();
+  // colour key
+  const kx = m.l + 8, ky = m.t + 8;
+  if (S.mode === 'phase') {
+    const R = 17, cx = kx + R + 10, cy = ky + R + 10; ctx.globalAlpha = .92; ctx.fillStyle = P.surface; ctx.beginPath(); ctx.roundRect(kx, ky, 2 * R + 20, 2 * R + 20, 6); ctx.fill(); ctx.globalAlpha = 1;
+    for (let a = 0; a < 360; a += 6) { const c = hsl(a, .78, P.dark ? .44 : .56); ctx.fillStyle = 'rgb(' + c.map(Math.round).join(',') + ')'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R - 4, -(a + 6.5) * DEG, -(a - .5) * DEG); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = P.ink; ctx.font = '10px ' + font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('+', cx + R + 3, cy); ctx.fillText('−', cx - R - 3, cy); ctx.fillText('i', cx, cy - R - 3); ctx.fillText('−i', cx, cy + R + 4);
+  } else {
+    const bw = 96; ctx.globalAlpha = .92; ctx.fillStyle = P.surface; ctx.beginPath(); ctx.roundRect(kx, ky, bw + 16, 34, 6); ctx.fill(); ctx.globalAlpha = 1;
+    for (let i = 0; i < bw; i++) { const u = i / (bw - 1); let c; if (S.mode === 'abs') c = P.seq0.map((a, q) => a + (P.seq1[q] - a) * u); else { const t = Math.abs(2 * u - 1), e = u >= .5 ? P.pos : P.neg; c = P.mid.map((a, q) => a + (e[q] - a) * t); } ctx.fillStyle = 'rgb(' + c.map(Math.round).join(',') + ')'; ctx.fillRect(kx + 8 + i, ky + 7, 1.5, 8); }
+    ctx.fillStyle = P.ink; ctx.font = '10px ' + font; ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillText(S.mode === 'abs' ? 'small' : 'negative', kx + 8, ky + 19);
+    ctx.textAlign = 'right'; ctx.fillText(S.mode === 'abs' ? 'large' : 'positive', kx + 8 + bw, ky + 19);
+  }
+}
+
+/* ---------- complex plane, 3D surface with the slice along the line ---------- */
+function draw3D(cv) {
+  const { ctx, w, h } = fit(cv, Math.round(clamp(cv.clientWidth * 0.62, 300, 540)));
+  PM = null;
+  const sc = scenes[S.scene], nx = 104, ny = 52, n1 = nx + 1, cap = S.clip, mode = S.mode;
+  const signed = mode === 're' || mode === 'im';
+  const hv = (re, im) => { const v = mode === 're' ? re : mode === 'im' ? -im / Math.PI : Math.hypot(re, im); return v !== v ? 0 : cap * Math.tanh(v / cap); };
+  const ca = Math.cos(S.az), sa = Math.sin(S.az), ce = Math.cos(S.el), se = Math.sin(S.el);
+  const s3 = Math.min(w * 0.42, h * 0.82), cx = w / 2, cy = h * (signed ? 0.55 : 0.70), zs = 0.5 / cap;
+  const PX = (x, y) => cx + s3 * (x / 3 * ca - y / 3 * sa);
+  const PY = (x, y, z) => cy - s3 * (z * zs * ce + (x / 3 * sa + y / 3 * ca) * se);
+  const DP = (x, y) => x / 3 * sa + y / 3 * ca;
+  const nv = n1 * (ny + 1), hz = new Float32Array(nv), gr = new Float32Array(nv), gi = new Float32Array(nv), sx = new Float32Array(nv), sy = new Float32Array(nv);
+  for (let j = 0; j <= ny; j++) {
+    let y = VIEW.y0 + j / ny * 3; if (Math.abs(y) < 1e-9) y = 1e-9;
+    for (let i = 0; i <= nx; i++) { const x = VIEW.x0 + i / nx * 6, k = j * n1 + i; sc.G(x, y); gr[k] = o.re; gi[k] = o.im; const z = hv(o.re, o.im); hz[k] = z; sx[k] = PX(x, y); sy[k] = PY(x, y, z); }
+  }
+  // base frame and real axis
+  const base = [[-3, -1.5], [3, -1.5], [3, 1.5], [-3, 1.5]];
+  ctx.strokeStyle = P.axis; ctx.lineWidth = 1; ctx.beginPath(); base.forEach((b, i) => { const px = PX(b[0], b[1]), py = PY(b[0], b[1], 0); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); ctx.closePath(); ctx.stroke();
+  ctx.strokeStyle = P.ink2; ctx.beginPath(); ctx.moveTo(PX(-3, 0), PY(-3, 0, 0)); ctx.lineTo(PX(3, 0), PY(3, 0, 0)); ctx.stroke();
+  // slice along the line
+  const ns = 160, eta = S.eta, showSlice = eta >= VIEW.y0 && eta <= VIEW.y1, slz = new Float32Array(ns + 1);
+  if (showSlice) for (let i = 0; i <= ns; i++) { sc.G(VIEW.x0 + i / ns * 6, eta === 0 ? 1e-9 : eta); slz[i] = hv(o.re, o.im); }
+  const nq = nx * ny, np = nq + (showSlice ? ns : 0), depth = new Float32Array(np), order = new Uint32Array(np);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) depth[j * nx + i] = DP(VIEW.x0 + (i + .5) / nx * 6, VIEW.y0 + (j + .5) / ny * 3);
+  for (let i = 0; i < np - nq; i++) depth[nq + i] = DP(VIEW.x0 + (i + .5) / ns * 6, eta) - 0.006;
+  for (let i = 0; i < np; i++) order[i] = i;
+  order.sort((a, b) => depth[b] - depth[a]);
+  ctx.lineJoin = 'round';
+  for (let q = 0; q < np; q++) {
+    const id = order[q];
+    if (id < nq) {
+      const i = id % nx, j = (id / nx) | 0, a = j * n1 + i, b = a + 1, c = a + n1, d = c + 1;
+      colorOf((gr[a] + gr[b] + gr[c] + gr[d]) / 4, (gi[a] + gi[b] + gi[c] + gi[d]) / 4);
+      const slope = ((hz[b] + hz[d]) - (hz[a] + hz[c])) * .5 * zs * nx / 2, f = 1 - .2 * Math.tanh(slope * .6);
+      const col = 'rgb(' + Math.round(clamp(CR * f, 0, 255)) + ',' + Math.round(clamp(CG * f, 0, 255)) + ',' + Math.round(clamp(CB * f, 0, 255)) + ')';
+      ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = .7;
+      ctx.beginPath(); ctx.moveTo(sx[a], sy[a]); ctx.lineTo(sx[b], sy[b]); ctx.lineTo(sx[d], sy[d]); ctx.lineTo(sx[c], sy[c]); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else {
+      const i = id - nq, xa = VIEW.x0 + i / ns * 6, xb = VIEW.x0 + (i + 1) / ns * 6;
+      const ax = PX(xa, eta), bx = PX(xb, eta), ay0 = PY(xa, eta, 0), by0 = PY(xb, eta, 0), ay1 = PY(xa, eta, slz[i]), by1 = PY(xb, eta, slz[i + 1]);
+      ctx.globalAlpha = .6; ctx.fillStyle = P.surface; ctx.beginPath(); ctx.moveTo(ax, ay0); ctx.lineTo(bx, by0); ctx.lineTo(bx, by1); ctx.lineTo(ax, ay1); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = P.ink; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay1); ctx.lineTo(bx, by1); ctx.stroke();
+    }
+  }
+  // labels
+  const lab = (t, x, y, z, dx, dy) => pill(ctx, t, clamp(PX(x, y) + dx, 4, w - 80), clamp(PY(x, y, z) + dy, 12, h - 12));
+  lab('−3 − 1.5i', -3, -1.5, 0, -30, 14); lab('3 − 1.5i', 3, -1.5, 0, -24, 14); lab('−3 + 1.5i', -3, 1.5, 0, -30, -12); lab('3 + 1.5i', 3, 1.5, 0, -24, -12);
+  if (showSlice) lab('line, η = ' + num(S.eta), 3, eta, 0, 8, 0);
+  for (const mk of sc.marks().concat(sc.handles().filter(q => q.cross))) { if (!mk.label || mk.ghost) continue; sc.G(mk.x, mk.y + 1e-4); lab(mk.label, mk.x, mk.y, hv(o.re, o.im), 6, -12); }
+  pill(ctx, 'height: ' + (mode === 're' ? 'Re G' : mode === 'im' ? '−Im G / π' : '|G|') + ', clipped at ' + (signed ? '±' : '') + r4(cap), 8, 16);
+}
+
+/* ---------- data along the line and in time ---------- */
+const D = { w: null, re: null, im: null, A: null, rre: null, rim: null, t: null, tre: null, tim: null, tabs: null, tref: null };
+function compute() {
+  const sc = scenes[S.scene]; sc.prep();
+  const n = 601, w = new Float64Array(n), re = new Float64Array(n), im = new Float64Array(n), A = new Float64Array(n);
+  const y = S.eta === 0 ? 1e-12 : S.eta; let rre = null, rim = null;
+  if (sc.Gref) { rre = new Float64Array(n); rim = new Float64Array(n); }
+  for (let i = 0; i < n; i++) {
+    const x = VIEW.x0 + i / (n - 1) * (VIEW.x1 - VIEW.x0); w[i] = x;
+    sc.G(x, y); re[i] = o.re; im[i] = o.im; A[i] = -o.im / Math.PI;
+    if (rre) { sc.Gref(x, y); rre[i] = o.re; rim[i] = o.im; }
+  }
+  Object.assign(D, { w, re, im, A, rre, rim });
+  const nt = 440, t0 = sc.negTime ? -sc.T : 0, t = new Float64Array(nt), tre = new Float64Array(nt), tim = new Float64Array(nt), tabs = new Float64Array(nt);
+  let tref = null; if (sc.timeRef) tref = new Float64Array(nt);
+  for (let i = 0; i < nt; i++) { t[i] = t0 + i / (nt - 1) * (sc.T - t0); sc.timeG(t[i]); tre[i] = o.re; tim[i] = o.im; tabs[i] = Math.hypot(o.re, o.im); if (tref) tref[i] = sc.timeRef(t[i]); }
+  Object.assign(D, { t, tre, tim, tabs, tref });
+  S.t = clamp(S.t, t0, sc.T);
+}
+function maxAbs(arrs, cap) { let m = 0; for (const a of arrs) if (a) for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > m && isFinite(v)) m = v; } return Math.min(cap, m); }
+function drawCut() {
+  const cv = $('#cvCut'), m = niceCeil(maxAbs([D.re, D.im], 40) * 1.05);
+  const series = [
+    { name: '−Im G / π', color: P.spec, xs: D.w, ys: D.A, fill: true, width: 1.5 },
+    { name: 'Re G', color: P.re, xs: D.w, ys: D.re },
+    { name: 'Im G', color: P.im, xs: D.w, ys: D.im }
+  ];
+  if (D.rre) series.push({ name: 'Re G, N → ∞', color: P.re, xs: D.w, ys: D.rre, dash: true, width: 1.4, alpha: .85, noTip: true }, { name: 'Im G, N → ∞', color: P.im, xs: D.w, ys: D.rim, dash: true, width: 1.4, alpha: .85, noTip: true });
+  linePlot(cv, { xr: [VIEW.x0, VIEW.x1], yr: [-m, m], series, xlabel: 'ω', xname: 'ω', hoverX: cv._hover != null ? cv._hover : S.hoverW });
+}
+function drawTime() {
+  const cv = $('#cvTime'), sc = scenes[S.scene], m = niceCeil(maxAbs([D.tabs], 20) * 1.05);
+  const neg = D.tabs.map(v => -v);
+  const series = [
+    { name: '|G|', color: P.ink2, xs: D.t, ys: D.tabs, width: 1.2 },
+    { name: '−|G|', color: P.ink2, xs: D.t, ys: neg, width: 1.2, noTip: true },
+    { name: 'Re G', color: P.re, xs: D.t, ys: D.tre },
+    { name: 'Im G', color: P.im, xs: D.t, ys: D.tim }
+  ];
+  if (D.tref) series.push({ name: sc.refName, color: P.ink, xs: D.t, ys: D.tref, dash: true, width: 1.5 });
+  linePlot(cv, { xr: [D.t[0], D.t[D.t.length - 1]], yr: [-m, m], series, xlabel: 't', xname: 't', hoverX: cv._hover, cursorX: S.scene === 'poles' ? S.t : null });
+}
+function drawAux() {
+  const cv = $('#cvAux'), sc = scenes[S.scene];
+  if ($('#auxPanel').hidden) return;
+  if (S.scene === 'poles') return drawPhasors(cv);
+  const hov = cv._hover != null ? cv._hover : S.hoverW;
+  if (S.scene === 'chain') {
+    const c = S.ch, n = 301, xs = new Float64Array(n), sp = new Float64Array(n), et = new Float64Array(n), eta = Math.abs(S.eta);
+    for (let i = 0; i < n; i++) { const x = VIEW.x0 + i / (n - 1) * 6; xs[i] = x; sp[i] = Math.abs(x) < c.D ? Math.PI * Math.sqrt(c.D * c.D - x * x) / c.N : NaN; et[i] = eta; }
+    const m = niceCeil(Math.max(Math.PI * c.D / c.N, eta) * 1.15);
+    return linePlot(cv, { xr: [VIEW.x0, VIEW.x1], yr: [0, m], xlabel: 'ω', xname: 'ω', hoverX: hov,
+      series: [{ name: 'level spacing', color: P.spec, xs, ys: sp, fill: true }, { name: 'η', color: P.ink, xs, ys: et, dash: true, width: 1.6 }] });
+  }
+  const n = 601, xs = new Float64Array(n), sr = new Float64Array(n), si = new Float64Array(n);
+  if (S.scene === 'write') {
+    const pr = S.prog, ax = pr && pr.aux, y = S.eta === 0 ? 1e-12 : S.eta;
+    for (let i = 0; i < n; i++) { const x = VIEW.x0 + i / (n - 1) * 6; xs[i] = x; if (ax) { evalProg(pr, x, y); sr[i] = ax.node.re; si[i] = ax.node.im; } }
+    const m = niceCeil(maxAbs([sr, si], 40) * 1.05), nm = ax ? ax.name : '';
+    return linePlot(cv, { xr: [VIEW.x0, VIEW.x1], yr: [-m, m], xlabel: 'ω', xname: 'ω', hoverX: hov,
+      series: [{ name: 'Re ' + nm, color: P.re, xs, ys: sr }, { name: 'Im ' + nm, color: P.im, xs, ys: si }] });
+  }
+  const ln = new Float64Array(n), y = Math.max(Math.abs(S.eta), 2e-3);
+  for (let i = 0; i < n; i++) { const x = VIEW.x0 + i / (n - 1) * 6; xs[i] = x; ln[i] = x - sc.eps; sc.sigma(x, y); sr[i] = o.re; si[i] = o.im; }
+  const vl = sc.list.filter(p => !p.hidden).map((p, i) => ({ x: p.x, label: p.label + ': Z = ' + num(Math.hypot(p.zr, p.zi), 2), row: i }));
+  linePlot(cv, { xr: [VIEW.x0, VIEW.x1], yr: [-2.5, 2.5], xlabel: 'ω', xname: 'ω', hoverX: hov, vlines: vl,
+    series: [{ name: 'ω − ε', color: P.ink2, xs, ys: ln, width: 1.5 }, { name: 'Re Σ', color: P.re, xs, ys: sr }, { name: 'Im Σ', color: P.im, xs, ys: si }] });
+}
+function drawPhasors(cv) {
+  const { ctx, w, h } = fit(cv), sc = scenes.poles, t = S.t, font = bodyFont();
+  cv._cfg = null;
+  const tot = S.poles.reduce((a, p) => a + Math.abs(p.Z), 0) || 1, R = Math.min(w, h) / 2 - 22, cx = w / 2, cy = h / 2, sca = R / tot;
+  ctx.strokeStyle = P.grid; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, R / 2, 0, 7); ctx.stroke();
+  ctx.strokeStyle = P.axis; ctx.beginPath(); ctx.moveTo(cx - R - 12, cy + .5); ctx.lineTo(cx + R + 12, cy + .5); ctx.moveTo(cx + .5, cy - R - 12); ctx.lineTo(cx + .5, cy + R + 12); ctx.stroke();
+  ctx.fillStyle = P.ink2; ctx.font = '11px ' + font; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('Re', cx + R - 2, cy - 4); ctx.fillText('Im', cx + 5, cy - R + 2);
+  ctx.textBaseline = 'top'; ctx.fillText('circle radius = Σ|Z| = ' + num(tot, 2), 8, 6);
+  const arrow = (x0, y0, x1, y1, col, lw) => { const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0), hd = Math.min(8, L * .6); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); if (L > 3) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - hd * Math.cos(a - .4), y1 - hd * Math.sin(a - .4)); ctx.lineTo(x1 - hd * Math.cos(a + .4), y1 - hd * Math.sin(a + .4)); ctx.closePath(); ctx.fill(); } };
+  let ar = 0, ai = 0;
+  sc.list.forEach(p => { timePoles([p], t); const nr = ar + o.re, ni = ai + o.im; if (Math.hypot(o.re, o.im) * sca > .5) { arrow(cx + ar * sca, cy - ai * sca, cx + nr * sca, cy - ni * sca, P.ink2, 1.6); pill(ctx, p.label, cx + (ar + nr) / 2 * sca + 6, cy - (ai + ni) / 2 * sca - 10); } ar = nr; ai = ni; });
+  ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.strokeStyle = P.re; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + ar * sca, cy); ctx.stroke();
+  ctx.strokeStyle = P.im; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - ai * sca); ctx.stroke();
+  ctx.setLineDash([2, 3]); ctx.lineWidth = 1; ctx.strokeStyle = P.ink2; ctx.beginPath(); ctx.moveTo(cx + ar * sca, cy); ctx.lineTo(cx + ar * sca, cy - ai * sca); ctx.lineTo(cx, cy - ai * sca); ctx.stroke(); ctx.setLineDash([]);
+  arrow(cx, cy, cx + ar * sca, cy - ai * sca, P.ink, 2.6);
+  ctx.fillStyle = P.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.font = '12px ' + font;
+  ctx.fillText('t = ' + num(t, 1) + '    G(t) = ' + cnum(ar, ai), 8, h - 6);
+}
+
+/* ---------- table ---------- */
+function drawTable() {
+  const sc = scenes[S.scene], tb = $('#tbl');
+  if (S.scene === 'chain') {
+    const c = S.ch, sp = Math.PI * c.D / c.N, eta = Math.abs(S.eta);
+    $('#tableTitle').textContent = 'Sampling';
+    tb.innerHTML = '<thead><tr><th>k-points N</th><th>Largest level spacing πD/N</th><th>η</th><th>η / spacing</th><th>Reading</th></tr></thead><tbody><tr><td>' + c.N + '</td><td>' + num(sp) + '</td><td>' + num(eta) + '</td><td>' + num(eta / sp, 2) + '</td><td class="note">' + (eta >= sp ? 'smooth: the line cannot resolve single poles' : 'spiky: each pole shows up as its own peak') + '</td></tr></tbody>';
+    return;
+  }
+  $('#tableTitle').textContent = S.scene === 'write' ? 'Poles found in the window' : 'Poles';
+  let rows = '', sr = 0, si = 0;
+  for (const p of sc.list) {
+    if (!p.hidden) { sr += p.zr; si += p.zi; }
+    rows += '<tr><td>' + p.label + '</td><td>' + cnum(p.x, p.y, 4) + '</td><td>' + (Math.abs(p.zi) < 5e-5 ? num(p.zr, 4) : cnum(p.zr, p.zi, 4)) + '</td><td>' + (Math.abs(p.y) < 1e-7 ? '∞' : num(1 / Math.abs(p.y), 2)) + '</td><td class="note">' + p.note + '</td></tr>';
+  }
+  if (!sc.list.length) rows = '<tr><td colspan="5" class="note">No isolated pole in the window. The structure comes from branch cuts or from poles outside −3 &lt; Re z &lt; 3, −1.5 &lt; Im z &lt; 1.5.</td></tr>';
+  let foot = 'Sum of residues = ' + (Math.abs(si) < 5e-5 ? num(sr, 4) : cnum(sr, si, 4)) + '.';
+  if (S.scene === 'write') foot += ' Found by Newton search on 1/G; residue = 1 / (d(1/G)/dz). Branch cuts are not listed.';
+  else foot += ' This is the coefficient of 1/z far from the poles.';
+  if (S.scene === 'continuum') {
+    rows += '<tr><td>cut</td><td>[' + num(-S.fa.D, 2) + ', ' + num(S.fa.D, 2) + ']</td><td>' + num(sc.contW, 4) + '</td><td>–</td><td class="note">weight spread over the band</td></tr>';
+    foot = 'Sum rule on the physical sheet: bound states + band = ' + num(sr + sc.contW, 4) + '. Poles on the second sheet carry no weight of their own, they shape the band part.';
+  }
+  tb.innerHTML = '<thead><tr><th>Pole</th><th>Position z</th><th>Residue Z</th><th>Decay time 1/|Im z|</th><th>Role</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td colspan="5">' + foot + '</td></tr></tfoot>';
+}
+
+/* ---------- controls ---------- */
+function legend(id, items) { $(id).innerHTML = items.map(i => '<span><i class="' + (i[2] || '') + '" style="' + (i[2] === 'area' ? 'background:' : 'border-color:') + 'var(' + i[1] + ')"></i>' + i[0] + '</span>').join(''); }
+const ui = {};
+function nbox(id, get, set, step, aria) {
+  const nb = el('input'); nb.type = 'number'; nb.id = id; nb.step = step; nb.value = r4(get()); nb.setAttribute('aria-label', aria);
+  nb.addEventListener('input', () => { const v = parseFloat(nb.value); if (isFinite(v)) set(v); });
+  ui[id] = { nb, get }; return nb;
+}
+function slider(parent, id, label, min, max, step, get, set) {
+  const row = el('div', 'ctl'), lab = el('label'), inp = el('input');
+  lab.htmlFor = id; lab.innerHTML = label;
+  inp.type = 'range'; inp.id = id; inp.min = min; inp.max = max; inp.step = step; inp.value = get();
+  const nb = nbox(id + '-n', get, v => { set(v); inp.value = v; }, step, lab.textContent + ', exact value');
+  inp.addEventListener('input', () => { const v = parseFloat(inp.value); set(v); nb.value = r4(v); });
+  row.append(lab, inp, nb); parent.append(row); ui[id + '-n'].inp = inp;
+}
+function syncUi() { for (const k in ui) { const u = ui[k], v = u.get(), a = document.activeElement; if (a !== u.nb) u.nb.value = r4(v); if (u.inp && a !== u.inp) u.inp.value = v; } }
+function fields(parent, defs) {
+  const g = el('div', 'fgrid');
+  for (const d of defs) { const lab = el('label'); lab.htmlFor = d[0]; lab.textContent = d[1]; g.append(lab); }
+  for (const d of defs) g.append(nbox(d[0], d[2], d[3], 0.01, d[1]));
+  parent.append(g);
+}
+function buildControls() {
+  const c = $('#controls'); c.innerHTML = ''; for (const k in ui) delete ui[k];
+  slider(c, 'c-eta', 'Line height η', 0, 1, 0.005, () => S.eta, v => { S.eta = v; refresh(false); });
+  if (S.view3d) slider(c, 'c-clip', '3D height clip', 1, 30, 0.5, () => S.clip, v => { S.clip = Math.max(.1, v); drawPlane(); });
+  if (S.scene === 'write') {
+    c.append(el('div', 'rule'));
+    const pr = S.prog;
+    if (pr && !pr.params.length) { const s = el('div', 'sub'); s.textContent = 'No parameters yet. Add a line such as e0 = 0.5 to get a slider.'; c.append(s); }
+    if (pr) pr.params.forEach((p, i) => slider(c, 'c-w' + i, p.name, p.min, p.max, (p.max - p.min) / 400, () => p.node.re, v => {
+      p.node.re = v; S.progVer++;
+      const lines = S.text.split('\n'); lines[p.line] = p.name + ' = ' + r4(v) + (p.ranged ? ' [' + r4(p.min) + ', ' + r4(p.max) + ']' : ''); S.text = lines.join('\n');
+      const ed = $('#ed'); if (document.activeElement !== ed) ed.value = S.text; saveText(); refresh(true);
+    }));
+  }
+  if (S.scene === 'poles') {
+    const sc = scenes.poles, row = el('div', 'row'), play = el('button'); play.id = 'c-play'; play.textContent = S.playing ? 'Pause' : 'Play'; play.setAttribute('aria-pressed', S.playing);
+    play.addEventListener('click', () => { S.playing = !S.playing; play.textContent = S.playing ? 'Pause' : 'Play'; play.setAttribute('aria-pressed', S.playing); if (S.playing) { last = 0; requestAnimationFrame(tick); } });
+    slider(c, 'c-t', 'Time t', sc.negTime ? -sc.T : 0, sc.T, 0.1, () => S.t, v => { S.t = v; drawTime(); drawAux(); });
+    row.append(play); c.append(row);
+    c.append(el('div', 'rule'));
+    const g = el('div', 'pgrid');
+    ['', 'Re z', 'Im z', '|Z|', 'φ (deg)', ''].forEach(t => { const s = el('span', 'sub'); s.textContent = t; g.append(s); });
+    S.poles.forEach((p, i) => {
+      const l = el('span'), rm = el('button'), nm = 'Pole ' + (i + 1); l.textContent = nm; rm.textContent = '✕'; rm.setAttribute('aria-label', 'Remove pole ' + (i + 1)); rm.disabled = S.poles.length <= 1;
+      rm.addEventListener('click', () => { S.poles.splice(i, 1); buildControls(); refresh(true); });
+      g.append(l,
+        nbox('p' + i + 'x', () => p.x, v => { p.x = v; refresh(true); }, 0.01, nm + ' real part'),
+        nbox('p' + i + 'y', () => p.y, v => { p.y = v; refresh(true); }, 0.01, nm + ' imaginary part'),
+        nbox('p' + i + 'z', () => p.Z, v => { p.Z = v; refresh(true); }, 0.01, nm + ' residue modulus'),
+        nbox('p' + i + 'f', () => p.phi / DEG, v => { p.phi = v * DEG; refresh(true); }, 1, nm + ' residue phase in degrees'), rm);
+    });
+    c.append(g);
+    const ar = el('div', 'row'), add = el('button'); add.textContent = 'Add pole'; add.disabled = S.poles.length >= 8;
+    add.addEventListener('click', () => { S.poles.push({ x: clamp(-1.5 + S.poles.length * .5, -2.5, 2.5), y: -0.2, Z: 0.4, phi: 0 }); buildControls(); refresh(true); });
+    ar.append(add);
+    for (const name in PRESETS) { const b = el('button'); b.textContent = name; b.addEventListener('click', () => { S.poles = PRESETS[name].map(p => ({ ...p })); S.eta = 0; buildControls(); refresh(true); }); ar.append(b); }
+    c.append(ar);
+  }
+  if (S.scene === 'dyson') {
+    const d = S.dy, neg = v => Math.min(v, -0.001);
+    slider(c, 'c-g', 'Coupling g', 0, 1.5, 0.01, () => d.g, v => { d.g = Math.max(0, v); refresh(true); });
+    fields(c, [['d-ax', 'Re ε', () => d.ax, v => { d.ax = v; refresh(true); }], ['d-ay', 'Im ε', () => d.ay, v => { d.ay = neg(v); refresh(true); }], ['d-bx', 'Re Ω', () => d.bx, v => { d.bx = v; refresh(true); }], ['d-by', 'Im Ω', () => d.by, v => { d.by = neg(v); refresh(true); }]]);
+  }
+  if (S.scene === 'continuum') {
+    const f = S.fa;
+    slider(c, 'c-e', 'Level ε', -2.9, 2.9, 0.01, () => f.eps, v => { f.eps = v; refresh(true); });
+    slider(c, 'c-v', 'Coupling V', 0.1, 1.5, 0.01, () => f.V, v => { f.V = Math.max(.05, v); refresh(true); });
+    slider(c, 'c-d', 'Band half-width D', 0.5, 2.5, 0.01, () => f.D, v => { f.D = Math.max(.1, v); refresh(true); });
+    const row = el('div', 'row'), lab = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.id = 'c-sheet'; cb.checked = f.sheet2;
+    cb.addEventListener('change', () => { f.sheet2 = cb.checked; refresh(true); });
+    lab.append(cb, document.createTextNode('Show the second sheet below the real axis')); row.append(lab); c.append(row);
+  }
+  if (S.scene === 'chain') {
+    slider(c, 'c-n', 'k-points N', 1, 120, 1, () => S.ch.N, v => { S.ch.N = clamp(Math.round(v), 1, 400); refresh(true); });
+    slider(c, 'c-cd', 'Band half-width D', 0.5, 2.8, 0.01, () => S.ch.D, v => { S.ch.D = Math.max(.1, v); refresh(true); });
+  }
+}
+
+/* ---------- editor ---------- */
+function saveText() { try { localStorage.setItem('gfx.text', S.text); } catch (_) {} }
+function tryCompile(rebuild) {
+  try {
+    S.prog = compileProgram(S.text); S.progVer++; $('#edErr').textContent = '';
+    if (S.scene === 'write') { setAuxText(); if (rebuild) buildControls(); refresh(true); }
+    return true;
+  } catch (e) { $('#edErr').textContent = e.message + '. The plots still show the last valid formula.'; return false; }
+}
+function setAuxText() {
+  const name = S.scene;
+  if (name === 'write') {
+    const ax = S.prog && S.prog.aux; $('#auxPanel').hidden = !ax;
+    if (ax) { $('#auxTitle').textContent = 'Intermediate function ' + ax.name + ' along the line'; legend('#auxLegend', [['Re ' + ax.name, '--re'], ['Im ' + ax.name, '--im']]); $('#auxSub').textContent = 'The last function of z defined before G, sampled on the same line.'; }
+    return;
+  }
+  $('#auxPanel').hidden = false;
+  if (name === 'poles') { $('#auxTitle').textContent = 'Phasors at time t'; legend('#auxLegend', [['one arrow per pole', '--ink2'], ['sum = G(t)', '--ink']]); $('#auxSub').textContent = 'Each pole is an arrow that turns at its frequency and shrinks at its decay rate. G(t) is the sum. Blue and orange bars are its real and imaginary parts.'; }
+  else if (name === 'chain') { $('#auxTitle').textContent = 'Level spacing against η'; legend('#auxLegend', [['level spacing', '--spec', 'area'], ['η', '--ink', 'dash']]); $('#auxSub').textContent = 'Where the dashed η sits above the spacing the spectrum is smooth. Spacing is largest at band centre and vanishes at the edges.'; }
+  else { $('#auxTitle').textContent = 'Graphical solution of the Dyson equation'; legend('#auxLegend', [['ω − ε', '--ink2'], ['Re Σ', '--re'], ['Im Σ', '--im']]); $('#auxSub').textContent = 'Poles of G on the physical sheet sit where the straight line crosses Re Σ. Dotted lines mark them with their weight.'; }
+}
+function setScene(name, keepEta) {
+  if (!scenes[name]) name = 'write';
+  S.scene = name; S.playing = false; if (!keepEta) S.eta = scenes[name].eta0;
+  const sc = scenes[name], wr = name === 'write';
+  $('#introEditor').hidden = !wr; $('#introGuided').hidden = wr;
+  if (wr) { const ed = $('#ed'); if (ed.value !== S.text) ed.value = S.text; }
+  else { $('#formula').innerHTML = sc.formula; $('#try').innerHTML = sc.tips.map(t => '<li>' + t + '</li>').join(''); }
+  for (const b of $('#tabs').children) b.setAttribute('aria-selected', b.dataset.scene === name);
+  const cut = [['Re G', '--re'], ['Im G', '--im'], ['−Im G / π', '--spec', 'area']]; if (name === 'chain') cut.push(['N → ∞', '--ink2', 'dash']);
+  legend('#cutLegend', cut);
+  const tl = [['Re G', '--re'], ['Im G', '--im'], ['±|G|', '--ink2']]; if (sc.refName) tl.push([sc.refName, '--ink', 'dash']);
+  legend('#timeLegend', tl);
+  $('#timeSub').textContent = wr ? 'Fourier transform of −Im G/π on the line (with η of at least 0.03), so it carries an extra factor e^(−ηt). Raise the line and the signal dies sooner. Valid when G has no singularity above the line.' : 'Exact, from the poles and cuts. It does not depend on η.';
+  setAuxText(); setRead(); buildControls(); refresh(true);
+}
+function setRead() { $('#planeRead').textContent = S.view3d ? 'Drag to rotate. Arrow keys move the line. Set poles and η exactly with the number boxes.' : 'Hover to read G(z). Drag the dashed line to change η' + (scenes[S.scene].handles().length ? ', drag crosses and rings to move them.' : '.'); }
+
+/* ---------- refresh ---------- */
+let pending = 0;
+function refresh(fieldToo) {
+  pending |= fieldToo ? 2 : 1;
+  if (refresh.q) return; refresh.q = true;
+  requestAnimationFrame(() => { refresh.q = false; const f = pending & 2; pending = 0; readPal(); compute(); if (!S.view3d && (f || refresh.stale)) { renderField(); refresh.stale = false; } else if (f) refresh.stale = true; drawPlane(); drawCut(); drawTime(); drawAux(); drawTable(); syncUi(); });
+}
+refresh.stale = true;
+let last = 0;
+function tick(ts) {
+  if (!S.playing || S.scene !== 'poles') return;
+  const sc = scenes.poles, t0 = sc.negTime ? -sc.T : 0;
+  if (last) S.t += (ts - last) / 1000 * sc.T / 14; last = ts;
+  if (S.t > sc.T) S.t = t0;
+  syncUi(); drawTime(); drawAux(); requestAnimationFrame(tick);
+}
+
+/* ---------- plane interaction ---------- */
+(function () {
+  const cv = $('#cvPlane'); let drag = null;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const pick = (px, py) => { let best = null, bd = 16; for (const h of scenes[S.scene].handles()) { const d = Math.hypot(PM.X(h.x) - px, PM.Y(h.y) - py); if (d < bd) { bd = d; best = h; } } return best; };
+  cv.addEventListener('pointerdown', e => {
+    const [px, py] = pos(e);
+    if (S.view3d) drag = { rot: true, px, py, az: S.az, el: S.el };
+    else { if (!PM) return; const h = pick(px, py); if (h) drag = { h }; else if (Math.abs(PM.Y(S.eta) - py) < 10) drag = { eta: true }; else return; }
+    cv.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  cv.addEventListener('pointermove', e => {
+    const [px, py] = pos(e);
+    if (S.view3d) { cv.style.cursor = drag ? 'grabbing' : 'grab'; if (drag && drag.rot) { S.az = clamp(drag.az + (px - drag.px) * 0.008, -1.4, 1.4); S.el = clamp(drag.el + (py - drag.py) * 0.008, 0.12, 1.5); drawPlane(); } return; }
+    if (!PM) return; const x = PM.ix(px), y = PM.iy(py);
+    if (drag) {
+      if (drag.eta) { S.eta = clamp(Math.round(y * 200) / 200, VIEW.y0 + .02, VIEW.y1 - .02); refresh(false); }
+      else if (drag.h) { drag.h.move(x, y); refresh(true); }
+      return;
+    }
+    cv.style.cursor = pick(px, py) ? 'grab' : Math.abs(PM.Y(S.eta) - py) < 10 ? 'ns-resize' : 'crosshair';
+    if (x >= VIEW.x0 && x <= VIEW.x1 && y >= VIEW.y0 && y <= VIEW.y1) {
+      scenes[S.scene].G(x, y === 0 ? 1e-12 : y);
+      $('#planeRead').textContent = 'z = ' + cnum(x, y, 2) + '    G = ' + cnum(o.re, o.im) + '    |G| = ' + num(Math.hypot(o.re, o.im)) + '    arg G = ' + num(Math.atan2(o.im, o.re) / DEG, 0) + '°';
+    }
+  });
+  const up = e => { if (drag) { drag = null; try { cv.releasePointerCapture(e.pointerId); } catch (_) {} } };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('keydown', e => { const d = { ArrowUp: .01, ArrowDown: -.01 }[e.key]; if (d) { S.eta = clamp(Math.round((S.eta + d) * 1000) / 1000, VIEW.y0 + .02, VIEW.y1 - .02); refresh(false); e.preventDefault(); } });
+})();
+
+/* ---------- library cards ---------- */
+const cardCanvases = [];
+function buildCards() {
+  const host = $('#cards'); let cat = null, grid = null;
+  CARDS.forEach(cd => {
+    if (cd.cat !== cat) { cat = cd.cat; const hd = el('h3', 'libcat'); hd.textContent = cat; grid = el('div', 'cards'); host.append(hd, grid); }
+    const b = el('button', 'card'), cv = el('canvas'), t = el('strong'), n = el('span'), f = el('code');
+    cv.setAttribute('aria-hidden', 'true'); t.textContent = cd.name; n.textContent = cd.note;
+    f.textContent = cd.text.split('\n').filter(l => /^G\s*=/.test(l))[0];
+    b.append(cv, t, n, f);
+    b.addEventListener('click', () => { S.text = cd.text; saveText(); $('#ed').value = S.text; S.eta = cd.eta; if (tryCompile(false)) { try { location.hash = 'write'; } catch (_) {} setScene('write', true); } $('#top').scrollIntoView({ block: 'start' }); });
+    grid.append(b);
+    let pr = null; try { pr = compileProgram(cd.text); } catch (e) { n.textContent = 'Formula error: ' + e.message; }
+    cardCanvases.push({ cv, pr });
+  });
+}
+function drawCards() {
+  for (const c of cardCanvases) {
+    if (!c.pr) continue;
+    const { ctx, w, h } = fit(c.cv), n = 140, v = new Float64Array(n); let mean = 0;
+    for (let i = 0; i < n; i++) { evalProg(c.pr, -3 + i / (n - 1) * 6, 0.05); v[i] = isFinite(o.im) ? Math.abs(o.im) : 0; mean += v[i] / n; }
+    ctx.beginPath(); ctx.moveTo(0, h - 1);
+    for (let i = 0; i < n; i++) ctx.lineTo(i / (n - 1) * w, h - 2 - (h - 6) * Math.tanh(v[i] / (2.5 * mean + 1e-9)));
+    ctx.lineTo(w, h - 1); ctx.closePath(); ctx.globalAlpha = .22; ctx.fillStyle = P.spec; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.beginPath(); for (let i = 0; i < n; i++) { const px = i / (n - 1) * w, py = h - 2 - (h - 6) * Math.tanh(v[i] / (2.5 * mean + 1e-9)); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+    ctx.strokeStyle = P.spec; ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.stroke();
+  }
+}
+
+/* ---------- boot ---------- */
+for (const k in scenes) { const b = el('button'); b.textContent = scenes[k].tab; b.dataset.scene = k; b.setAttribute('role', 'tab'); b.addEventListener('click', () => { try { location.hash = k; } catch (_) {} setScene(k); }); $('#tabs').append(b); }
+for (const [k, name] of [[false, '2D map'], [true, '3D surface']]) {
+  const b = el('button'); b.textContent = name; b.setAttribute('aria-pressed', k === S.view3d);
+  b.addEventListener('click', () => { S.view3d = k; [...$('#views').children].forEach((q, i) => q.setAttribute('aria-pressed', (i === 1) === k)); S.hoverW = null; setRead(); buildControls(); refresh(true); });
+  $('#views').append(b);
+}
+for (const [k, name] of [['im', 'Im G'], ['re', 'Re G'], ['abs', '|G|'], ['phase', 'Phase']]) {
+  const b = el('button'); b.textContent = name; b.dataset.mode = k; b.setAttribute('aria-pressed', k === S.mode);
+  b.addEventListener('click', () => { S.mode = k; for (const q of $('#modes').children) q.setAttribute('aria-pressed', q.dataset.mode === k); refresh(true); });
+  $('#modes').append(b);
+}
+let edTimer = 0;
+$('#ed').addEventListener('input', () => { S.text = $('#ed').value; saveText(); clearTimeout(edTimer); edTimer = setTimeout(() => tryCompile(true), 250); });
+$('#toLib').addEventListener('click', () => $('#library').scrollIntoView({ block: 'start' }));
+attachTip($('#cvCut'), $('#tipCut'), drawCut, () => true);
+attachTip($('#cvTime'), $('#tipTime'), drawTime, () => false);
+attachTip($('#cvAux'), $('#tipAux'), drawAux, () => S.scene !== 'poles');
+const themed = () => { refresh(true); requestAnimationFrame(() => requestAnimationFrame(drawCards)); };
+window.addEventListener('resize', () => { refresh(false); drawCards(); });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (scenes[h] && h !== S.scene) setScene(h); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themed);
+new MutationObserver(themed).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => refresh(false));
+readPal();
+try { S.prog = compileProgram(S.text); } catch (e) { S.text = CARDS[10].text; S.prog = compileProgram(S.text); }
+S.progVer++;
+buildCards(); drawCards();
+setScene(scenes[location.hash.slice(1)] ? location.hash.slice(1) : 'write');
+})();
+</script>
+</body>
+</html>

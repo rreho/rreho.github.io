@@ -1,0 +1,25 @@
+---
+title: "Transverse partition map"
+description: "How an optical experiment splits into a classical source and detector and a quantized crystal. Switch representation, turn the source off, click any region for its equations."
+image: thumbnail.png
+order: 2
+toc: false
+page-layout: full
+---
+
+An optical experiment splits the Universe in two: a classical laser and
+detector, and a crystal of electrons, nuclei and transverse photons treated
+quantum mechanically. The map shows where each field lives and how the
+transverse current induced in the crystal feeds back into what the detector
+records. Background on the [Research](../../research.qmd) page.
+
+[Open full page ↗](../partition.html){.btn .btn-outline-primary .btn-sm target="_blank"}
+
+::: {.column-screen-inset}
+```{=html}
+<iframe class="viewer-frame" src="../partition.html" title="Transverse partition map"
+        data-min-height="700" loading="eager"
+        style="width:100%;height:1200px;border:0;border-radius:8px;display:block"></iframe>
+<script src="../embed.js"></script>
+```
+:::

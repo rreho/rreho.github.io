@@ -1,0 +1,32 @@
+---
+title: "Interactive"
+subtitle: "Viewers to play with the physics behind my work"
+toc: false
+listing:
+  id: viewers
+  contents: "*/index.qmd"
+  type: grid
+  grid-columns: 2
+  image-height: 220px
+  fields: [image, title, description]
+  sort: "order"
+  sort-ui: false
+  filter-ui: false
+---
+
+<!--
+  How to add a viewer:
+    1. make a folder interactive/<name>/
+    2. put the standalone page in it as app.html (any self-contained HTML file)
+    3. copy interactive/greens-function-explorer/index.qmd next to it and edit
+       title, description, order and the intro text
+    4. add a thumbnail.png (about 1200x700) for the card below
+  It shows up here on the next render. Nothing else to touch.
+-->
+
+Small tools that run in the browser, nothing to install. Each one turns an idea
+from my research into something you can drag, tune and break. Pick a card to
+open it.
+
+::: {#viewers}
+:::

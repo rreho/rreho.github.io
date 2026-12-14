@@ -1,27 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://rreho.github.io/about.html</loc>
-    <lastmod>2026-10-08T15:01:48.251Z</lastmod>
+    <loc>https://rreho.github.io/interactive/transverse-partition/index.html</loc>
+    <lastmod>2026-12-14T10:23:43.478Z</lastmod>
   </url>
   <url>
-    <loc>https://rreho.github.io/publications.html</loc>
-    <lastmod>2026-08-09T11:45:06.741Z</lastmod>
+    <loc>https://rreho.github.io/interactive/greens-function-explorer/index.html</loc>
+    <lastmod>2026-12-14T10:23:43.478Z</lastmod>
   </url>
   <url>
-    <loc>https://rreho.github.io/index.html</loc>
-    <lastmod>2026-08-11T15:08:22.864Z</lastmod>
-  </url>
-  <url>
-    <loc>https://rreho.github.io/research.html</loc>
-    <lastmod>2026-09-30T08:11:13.100Z</lastmod>
+    <loc>https://rreho.github.io/consulting.html</loc>
+    <lastmod>2026-09-10T06:08:12.006Z</lastmod>
   </url>
   <url>
     <loc>https://rreho.github.io/talks.html</loc>
     <lastmod>2026-10-24T08:20:19.409Z</lastmod>
   </url>
   <url>
-    <loc>https://rreho.github.io/consulting.html</loc>
-    <lastmod>2026-09-10T06:08:12.006Z</lastmod>
+    <loc>https://rreho.github.io/research.html</loc>
+    <lastmod>2026-09-30T08:11:13.100Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rreho.github.io/index.html</loc>
+    <lastmod>2026-08-11T15:08:22.864Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rreho.github.io/publications.html</loc>
+    <lastmod>2026-08-09T11:45:06.741Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rreho.github.io/about.html</loc>
+    <lastmod>2026-10-08T15:01:48.251Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rreho.github.io/interactive/index.html</loc>
+    <lastmod>2026-12-14T10:22:39.423Z</lastmod>
   </url>
 </urlset>
